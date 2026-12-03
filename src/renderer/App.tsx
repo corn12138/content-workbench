@@ -16,6 +16,7 @@ import { UpdateProgress } from "./updates/UpdateSection";
 import { ConfirmDelete } from "./deletion/ConfirmDelete";
 import { draftDeleteCopy } from "./deletion/deleteText";
 import { useDeleteShortcut } from "./deletion/useDeleteShortcut";
+import { initialDraft, pendingPlatforms, rememberDraft, rememberedDraft, withPreparation } from "./lastDraft";
 
 const empty: Snapshot = { drafts: [], publications: [], readings: [] };
 const emptyWorkflow: Workflow = { preparations: [], sources: [], feedback: [] };
@@ -37,6 +38,10 @@ export function App() {
   const [showArchived, setShowArchived] = useState(false);
   const [notice, setNotice] = useState<{ text: string; action?: NoticeAction }>({ text: "" });
   const [workflow, setWorkflow] = useState<Workflow>(emptyWorkflow);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const workflowRef = useRef(workflow);
+  workflowRef.current = workflow;
   // Set only by the explicit "新建" action; opening an old untitled draft never steals focus.
   const [freshDraft, setFreshDraft] = useState<string | null>(null);
   const [publishing, setPublishing] = useState<Draft | null>(null);
@@ -54,6 +59,10 @@ export function App() {
   const [closing, setClosing] = useState(false);
   const closeSequence = useRef(0);
   const actionPending = useRef(false);
+  // Reopening the last draft is allowed only after an intentional entry (first load, opening the
+  // drafts page, a filter back to all drafts) or after a mutation's refresh succeeded. It is never
+  // armed by stale data, so a removed or archived draft cannot come back after a failed refresh.
+  const reopenPending = useRef(true);
   const flush = useRef<() => Promise<void>>(noPendingEdits);
   const notify = useCallback(
     (message: string, action?: NoticeAction) => setNotice({ text: message, action }),
@@ -67,7 +76,7 @@ export function App() {
     const sequence = ++refreshSequence.current;
     const [next, nextWorkflow] = await Promise.all([
       api.snapshot(),
-      api.workflow ? api.workflow() : Promise.resolve(emptyWorkflow),
+      api.workflow(),
     ]);
     // A slower list read cannot replace the newer snapshot loaded after a save or restore.
     if (sequence === refreshSequence.current) {
@@ -102,7 +111,7 @@ export function App() {
           .then(async () => {
             const current = latestUpdates.current;
             const version = current.installOnQuit;
-            if (!version || !api.finishCloseWithUpdate) return api.finishClose(attempt);
+            if (!version) return api.finishClose(attempt);
             // All edits are saved; install the downloaded update (after backup) and exit.
             current.beginQuitInstall();
             try {
@@ -123,7 +132,7 @@ export function App() {
   );
   useEffect(
     () =>
-      api.onCloseCancelled?.(() => {
+      api.onCloseCancelled(() => {
         closeSequence.current += 1;
         setClosing(false);
       }),
@@ -155,6 +164,7 @@ export function App() {
     void action(async () => {
       resetEditor();
       setPublishing(null);
+      if (next === "drafts") reopenPending.current = true;
       setView(next);
     });
   };
@@ -221,6 +231,7 @@ export function App() {
     void action(async () => {
       resetEditor();
       setSelected(null);
+      if (!archived) reopenPending.current = true;
       setShowArchived(archived);
     });
   };
@@ -231,14 +242,44 @@ export function App() {
         item.id === draft.id ? draft : item,
       ),
     }));
+  /**
+   * After a successful mutation: read the library again. If that read fails, the mutation still
+   * happened, so the stale lists are patched locally, nothing is reopened from them, and the notice
+   * offers to read again (never to repeat the mutation).
+   */
+  const settle = async (
+    done: string,
+    undo: NoticeAction,
+    patch: (data: Snapshot, workflow: Workflow) => [Snapshot, Workflow],
+  ) => {
+    try {
+      await refresh();
+    } catch (error) {
+      refreshSequence.current += 1; // a slower read that started earlier must not undo the patch
+      const [nextData, nextWorkflow] = patch(dataRef.current, workflowRef.current);
+      setData(nextData);
+      setWorkflow(nextWorkflow);
+      notify(`${done}列表暂未刷新：${errorMessage(error)}`, {
+        label: "重新读取",
+        run: () =>
+          void action(async () => {
+            await refresh();
+            reopenPending.current = true;
+            notify(done, undo);
+          }),
+      });
+      return;
+    }
+    reopenPending.current = true;
+    notify(done, undo);
+  };
   const archiveDraft = (id: string) =>
     action(async () => {
       await api.archiveDraft(id, true);
       resetEditor();
       setSelected(null);
-      await refresh();
       // Undo only flips the archive flag back; history and publication records were never touched.
-      notify("已归档。历史版本和发布记录都保留，也可以在“已归档”中找回。", {
+      await settle("已归档。历史版本和发布记录都保留，也可以在“已归档”中找回。", {
         label: "撤销",
         run: () =>
           void action(async () => {
@@ -248,32 +289,37 @@ export function App() {
             await chooseDraft({ ...draft, archived: false });
             notify("已撤销归档");
           }),
-      });
+      }, (current, flow) => [
+        { ...current, drafts: current.drafts.map((item) => (item.id === id ? { ...item, archived: true } : item)) },
+        flow,
+      ]);
     });
   const requestDelete = (draft: Draft) => {
-    if (!api.removeDraft || busy || publishBusy || actionPending.current) return;
+    if (busy || publishBusy || actionPending.current) return;
     setDeleting(draft);
   };
   const deleteDraft = (draft: Draft) =>
     void action(async () => {
-      await api.removeDraft!(draft.id);
+      await api.removeDraft(draft.id);
       setDeleting(null);
       if (selected === draft.id) {
         resetEditor();
         setSelected(null);
       }
       if (publishing?.id === draft.id) setPublishing(null);
-      await refresh();
       // Undo only lifts the hidden marker; nothing is erased until the app opens the library again.
-      notify(`已删除《${draft.title || "未命名稿件"}》。`, {
+      await settle(`已删除《${draft.title || "未命名稿件"}》。`, {
         label: "撤销",
         run: () =>
           void action(async () => {
-            const restored = await api.restoreRemovedDraft!(draft.id);
+            const restored = await api.restoreRemovedDraft(draft.id);
             await chooseDraft(restored);
             notify("已撤销删除");
           }),
-      });
+      }, (current, flow) => [
+        { ...current, drafts: current.drafts.filter((item) => item.id !== draft.id) },
+        { ...flow, preparations: flow.preparations.filter((item) => item.draftId !== draft.id) },
+      ]);
     });
   const active = data.drafts.find((item) => item.id === selected);
   useDeleteShortcut(
@@ -303,6 +349,22 @@ export function App() {
   }, []);
 
   const compact = layout === "compact";
+  // Continue where the user left off: with nothing open, the drafts page reopens the last draft
+  // (else the latest edited one). Selection only; focus stays where it is and nothing is saved.
+  const reopenable =
+    view === "drafts" && !selected && !publishing && !showArchived && !query && !compact &&
+    !loading && !loadError && !restoredUnread && !busy;
+  useEffect(() => {
+    // Something is open: an entry that found a draft already open has nothing left to reopen.
+    if (selected) reopenPending.current = false;
+    if (!reopenable || !reopenPending.current) return;
+    reopenPending.current = false;
+    const draft = initialDraft(data.drafts, rememberedDraft());
+    if (draft) setSelected(draft.id);
+  }, [reopenable, data.drafts, selected, view]);
+  useEffect(() => {
+    if (selected) rememberDraft(selected);
+  }, [selected]);
   const unread = data.readings.filter((item) => !item.read).length;
 
   return (
@@ -373,6 +435,12 @@ export function App() {
               key={publishing.id}
               draft={publishing}
               preparations={workflow.preparations.filter((item) => item.draftId === publishing.id)}
+              onPreparation={(draftId, platform, stored) =>
+                setWorkflow((current) => ({
+                  ...current,
+                  preparations: withPreparation(current.preparations, draftId, platform, stored),
+                }))
+              }
               registerFlush={registerFlush}
               onClose={closePublishing}
               onRecorded={refresh}
@@ -388,6 +456,7 @@ export function App() {
             <DraftsView
               drafts={data.drafts}
               publications={data.publications}
+              pending={pendingPlatforms(workflow.preparations)}
               active={active}
               query={query}
               showArchived={showArchived}
@@ -406,7 +475,7 @@ export function App() {
                 })
               }
               onArchive={(draft) => void archiveDraft(draft.id)}
-              onDelete={api.removeDraft ? requestDelete : undefined}
+              onDelete={requestDelete}
             >
               {active && !active.archived && (
                 <DraftEditor
@@ -424,7 +493,7 @@ export function App() {
                     resetEditor();
                   }}
                   onArchive={archiveDraft}
-                  onDelete={api.removeDraft ? requestDelete : undefined}
+                  onDelete={requestDelete}
                   publishedRevisions={data.publications
                     .filter((item) => item.draftId === active.id)
                     .map((item) => item.draftRevision)}

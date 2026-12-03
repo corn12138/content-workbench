@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronLeft, Copy, ExternalLink, Eye, Info, TriangleAlert } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronLeft, Copy, ExternalLink, Eye, Info, TriangleAlert } from "lucide-react";
 import type { Draft, Platform, Preparation, XAccount } from "../shared/contracts";
 import { api, errorMessage } from "./api";
 import { XPublish } from "./publishing/XPublish";
-import { sensitiveText } from "./publishing/text";
+import { repeatsTitle, sensitiveText } from "./publishing/text";
+import { nextStep } from "./publishing/nextStep";
 import { isStale, usePreparation } from "./publishing/usePreparation";
 import { XWebAssist } from "./publishing/XWebAssist";
 import { XTextField } from "./publishing/XTextField";
@@ -27,6 +28,7 @@ export function PublishWorkspace({
   notify,
   preparations,
   registerFlush,
+  onPreparation,
 }: {
   draft: Draft;
   onClose: () => void;
@@ -38,9 +40,13 @@ export function PublishWorkspace({
   /** Saved preparation for this draft, if the user left one unfinished. */
   preparations: Preparation[];
   registerFlush: (flush: () => Promise<void>) => void;
+  /** A preparation was stored (or cleared, null) for this draft. */
+  onPreparation?: (draftId: string, platform: Platform, stored: Preparation | null) => void;
 }) {
   const [draft, setDraft] = useState(initialDraft);
-  const preparation = usePreparation(draft, preparations, registerFlush);
+  const preparation = usePreparation(draft, preparations, registerFlush, (platform, stored) =>
+    onPreparation?.(draft.id, platform, stored),
+  );
   const prepared = useMemo(() => prepareJuejin(draft.body), [draft.body]);
   const heading = useRef<HTMLHeadingElement>(null);
   const [busy, setBusyState] = useState(false);
@@ -48,7 +54,10 @@ export function PublishWorkspace({
   const [copied, setCopied] = useState(false);
   // Resume where the user left off: the most recently touched platform opens first.
   const [platform, setPlatform] = useState<Platform>(() => preparations[0]?.platform ?? "juejin");
+  // Kept here, not in the image panel, so switching platforms never erases an upload-copy failure.
   const [images, setImages] = useState<ImageState>("idle");
+  const [imageWarnings, setImageWarnings] = useState<string[]>([]);
+  const [skippedImages, setSkippedImages] = useState<number[]>([]);
   const xText = preparation.local.x.xText;
   const setXText = (value: string) => preparation.update("x", { xText: value });
   // Set by the API path while the post must not change; the web path never locks the text.
@@ -59,7 +68,10 @@ export function PublishWorkspace({
   const stale = isStale(preparation.local[platform], draft);
   const canCopy = (!sensitive || acknowledged) && !isStale(preparation.local.juejin, draft);
   const xMode = preparation.local.x.xMode ?? (xAccount?.connected ? "api" : "web");
+  // Platforms whose link was recorded here; only a successful record sets it, nothing clears it.
+  const [recordedHere, setRecordedHere] = useState<Platform[]>([]);
   const recorded = async (platformDone: Platform) => {
+    setRecordedHere((list) => (list.includes(platformDone) ? list : [...list, platformDone]));
     await preparation.finish(platformDone);
     await onRecorded();
   };
@@ -72,7 +84,7 @@ export function PublishWorkspace({
     heading.current?.focus();
     let active = true;
     // Only for the platform tile label; the X panel loads its own authoritative state.
-    void api.xAccount?.().then(
+    void api.xAccount().then(
       (value) => active && setXAccount(value),
       () => active && setXAccount(null),
     );
@@ -103,6 +115,18 @@ export function PublishWorkspace({
   let step = 0;
   const imageDone = images === "ready";
   const title = draft.title || "未命名稿件";
+  const titleRepeated = repeatsTitle(draft.title, draft.body);
+  const next = nextStep({
+    platform,
+    stale,
+    needsAcknowledgement: platform === "juejin" && sensitive && !acknowledged,
+    imagesPending: prepared.images > 0 && !imageDone ? prepared.images : 0,
+    copied,
+    pendingUrl: preparation.local[platform].pendingUrl,
+    xMode,
+    xTextEmpty: !xText.trim(),
+    recorded: recordedHere.includes(platform),
+  });
 
   return (
     <section
@@ -123,7 +147,12 @@ export function PublishWorkspace({
         <h1 id="publish-title" tabIndex={-1} ref={heading}>
           准备发布
         </h1>
-        <span className="publish-of">{title}</span>
+        <span className="publish-of">
+          <span className="publish-of-title">《{title}》</span>
+          <span className="publish-of-meta">
+            版本 {draft.revision} · {draft.body.length.toLocaleString()} 字符
+          </span>
+        </span>
         <span className="kbd" aria-hidden="true">
           Esc 返回
         </span>
@@ -200,11 +229,20 @@ export function PublishWorkspace({
             >
               <strong>X</strong>
               <span className={xAccount?.connected ? "ok" : undefined}>
-                {xAccount?.connected ? `网页辅助 · API ${xStatus}` : "网页辅助 · 无需开发者应用"}
+                {xAccount?.connected ? `网页辅助 · API ${xStatus}` : "网页辅助 · 无需配置"}
               </span>
             </button>
           </div>
 
+          {next && (
+            <p className="next-step" role="status">
+              <ArrowRight size={14} aria-hidden="true" />
+              <span>
+                <strong>下一步</strong>
+                {next}
+              </span>
+            </p>
+          )}
           {stale && (
             <div className="notice warning prep-stale" role="alert">
               <TriangleAlert size={15} aria-hidden="true" />
@@ -224,25 +262,19 @@ export function PublishWorkspace({
           )}
           {platform === "juejin" ? (
             <>
-              <div className="account-card">
-                <span className="avatar" aria-hidden="true">
-                  掘
-                </span>
-                <div className="account-text">
-                  <strong>使用浏览器中的掘金登录</strong>
-                  <span>登录由掘金网页处理，工作台不读取你的密码或 Cookie。</span>
-                </div>
-              </div>
-              {prepared.differences.length > 0 && (
+              {prepared.differences.length + (titleRepeated ? 1 : 0) > 0 && (
                 <details className="disclosure">
                   <summary>
                     <Info size={14} aria-hidden="true" />
-                    {prepared.differences.length} 处排版差异，发布后请核对
+                    {prepared.differences.length + (titleRepeated ? 1 : 0)} 处排版差异，发布后请核对
                     <ChevronDown size={14} className="chevron" aria-hidden="true" />
                   </summary>
                   <ul className="disclosure-body">
                     {prepared.adjusted > 0 && (
                       <li>已为掘金适配 {prepared.adjusted} 处目录链接，原稿不变。</li>
+                    )}
+                    {titleRepeated && (
+                      <li>正文开头的一级标题与文章标题相同；掘金另有标题栏，粘贴后可删去正文里的这一行。</li>
                     )}
                     {prepared.differences.map((item) => (
                       <li key={item}>{item}</li>
@@ -288,6 +320,11 @@ export function PublishWorkspace({
                         busy={busy}
                         onBusy={setBusy}
                         onState={setImages}
+                        state={images}
+                        warnings={imageWarnings}
+                        onWarnings={setImageWarnings}
+                        skipped={skippedImages}
+                        onSkipped={setSkippedImages}
                         onPrepared={(next) => {
                           setDraft(next);
                           onPrepared(next);
@@ -377,7 +414,7 @@ export function PublishWorkspace({
                 <button
                   type="button"
                   aria-pressed={xMode === "api"}
-                  disabled={busy || !api.xPublish}
+                  disabled={busy}
                   onClick={() => preparation.setMode("x", "api")}
                 >
                   官方 API（实验性）
@@ -395,7 +432,7 @@ export function PublishWorkspace({
                   onRecorded={() => recorded("x")}
                   onViewRecords={onViewRecords}
                 />
-              ) : api.xPublish ? (
+              ) : (
                 <XPublish
                   draft={draft}
                   text={xText}
@@ -408,14 +445,12 @@ export function PublishWorkspace({
                   onViewRecords={onViewRecords}
                   notify={notify}
                 />
-              ) : (
-                <p className="field-help">官方 API 发布请使用 Tauri 版；网页辅助发布可直接使用。</p>
               )}
             </>
           )}
           <p className="foot-note">
             {platform === "juejin"
-              ? "工作台不会代你在掘金发布；只有你粘贴的链接会成为发布记录。"
+              ? "掘金的登录由浏览器处理，工作台不读取你的密码或 Cookie，也不会代你发布；只有你粘贴的链接会成为发布记录。"
               : xMode === "web"
                 ? "网页辅助发布不读取 X 的登录状态或 Cookie，也不会代你发帖；只有你粘贴的链接会成为发布记录（人工确认）。"
                 : "授权凭证保存在系统钥匙串，不进入文章、资料备份或开源代码。"}

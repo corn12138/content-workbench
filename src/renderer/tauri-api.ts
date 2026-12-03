@@ -65,7 +65,7 @@ export async function createTauriAPI(): Promise<WorkbenchAPI> {
         updateHandlers.delete(handler);
       };
     },
-    prepareImages: (id, revision) => call("prepare_images", { id, revision }),
+    prepareImages: (id, revision, only) => call("prepare_images", { id, revision, only: only ?? null }),
     openPreparedImages: (draftId) => call("open_prepared_images", { draftId }, false),
     workflow: () => call("workflow"),
     savePreparation: (input) => call("save_preparation", { input }),
@@ -115,10 +115,7 @@ export async function createTauriAPI(): Promise<WorkbenchAPI> {
     deleteReading: (id) => call("delete_reading", { id }),
     readingToDraft: (id) => call("reading_to_draft", { id }),
     copyText: (text) => call("copy_text", { text }),
-    exportDraft: (id) => call("export_draft", { id }),
     openExternal: (url) => call("open_external", { url }),
-    backup: () => call("backup"),
-    restoreBackup: () => call("restore_backup"),
     info: () => call("info"),
     onBeforeClose(handler) {
       closeHandlers.add(handler);

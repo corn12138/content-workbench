@@ -44,7 +44,7 @@
 - 原生 smoke（`tests/tauri-smoke.js`，`npm run smoke:tauri` 或下方命令）：除原有 Markdown 对照、连续阅读、关闭保存等检查外，在真实 WebView 中对生产组件注入故障——只在调试注入脚本内临时替换桥接方法，结束后还原，不发送任何内容、不改动资料——覆盖上述 X（含授权刷新时的服务器错误）、恢复和更新（含备份前的安装失败）序列。
 - 响应式回归也在原生 smoke 中：调试专用的 `resize_to` 步骤（仅限 800–1600 × 620–1000）依次把窗口调到 1440、1280、1279、1180、1000、960、959、880、800 宽，检查布局模式与实际宽度一致、页面无横向溢出、编辑工具栏保持一行、长标题和长正文完整显示（不被截断、无内部滚动），并在收起 / 恢复稿件列表后重复；阅读页在笔记展开时切换宽、标准、紧凑布局，检查笔记文字保留、文章列表按布局让位。去掉编辑区随宽度重算高度的逻辑后，该检查会在 1000 宽处失败。
 - 修改 smoke 脚本后需重新构建 Tauri 调试程序，因为脚本在编译时嵌入；Linux 上可用 `xvfb-run -a -s "-screen 0 1600x1000x24" node scripts/smoke-tauri.mjs` 运行。
-- 其他检查：`npm run typecheck`、`npm run build:frontend`、`npm run build:electron`、`cargo test --manifest-path src-tauri/Cargo.toml --lib --offline`、`npm run test:parity`、`npm run audit:source`。
+- 其他检查：`npm run typecheck`、`npm run build:frontend`、`cargo test --manifest-path src-tauri/Cargo.toml --lib --offline`、`npm run audit:source`。
 
 ```sh
 npx --no-install tauri build --debug --bundles app --config '{"identifier":"local.contentworkbench.uidesignsmoke"}'

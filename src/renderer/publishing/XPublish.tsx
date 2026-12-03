@@ -91,7 +91,7 @@ export function XPublish({
     onBusy(true);
     setConfirming(false);
     try {
-      const result = await api.xPublish!({
+      const result = await api.xPublish({
         draftId: draft.id,
         revision: draft.revision,
         text: text.trim(),

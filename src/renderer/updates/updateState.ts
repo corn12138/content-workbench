@@ -139,6 +139,8 @@ export interface UpdateNotice {
   guidance: string;
   retryLabel: string;
   showBackups: boolean;
+  /** "warning" for a temporary condition that changed nothing (offline check); errors stay danger. */
+  tone?: "warning";
 }
 
 export function installFailureNotice(state: UpdateState): UpdateNotice | null {
@@ -157,21 +159,31 @@ export function installFailureNotice(state: UpdateState): UpdateNotice | null {
   };
 }
 
-export function checkFailureNotice(state: UpdateState): UpdateNotice | null {
+/** Must match OFFLINE_CHECK in src-tauri/src/updates.rs. */
+export const OFFLINE_CHECK = "暂时无法连接发行页。";
+
+export function checkFailureNotice(state: UpdateState, automatic = false): UpdateNotice | null {
   if (!state.check.error) return null;
+  const offline = state.check.error === OFFLINE_CHECK;
   return {
     kind: "check",
-    title: "检查更新未完成",
-    detail: state.check.error,
-    guidance: "",
-    retryLabel: "重新检查",
+    title: offline ? "暂时无法连接发行页" : "检查更新未完成",
+    detail: offline ? "当前版本没有改动。" : state.check.error,
+    // Only automatic updates really check again later; never promise it otherwise.
+    guidance: offline
+      ? automatic
+        ? "稍后会再检查（每天最多一次），也可以现在重试。"
+        : "网络恢复后可以重试，或打开发行页手动下载。"
+      : "",
+    retryLabel: offline ? "重试" : "重新检查",
     showBackups: false,
+    ...(offline ? { tone: "warning" as const } : {}),
   };
 }
 
 /** Notices to show, install first; both can be present at once and never merge. */
-export function updateNotices(state: UpdateState): UpdateNotice[] {
-  return [installFailureNotice(state), checkFailureNotice(state)].filter(
+export function updateNotices(state: UpdateState, automatic = false): UpdateNotice[] {
+  return [installFailureNotice(state), checkFailureNotice(state, automatic)].filter(
     (notice): notice is UpdateNotice => !!notice,
   );
 }

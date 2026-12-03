@@ -55,7 +55,6 @@ npm run dev
 npm run typecheck
 npm test
 npm run test:rust
-npm run test:parity
 npm run smoke:tauri
 ```
 
@@ -73,9 +72,7 @@ npm run release:mac
 
 Tauri 正式应用资料在 `~/Library/Application Support/local.contentworkbench.tauri/`，开发资料在 `.tauri-data/`。备份含正文，属于私人资料，请自行安全保存，不要上传到 Issue。
 
-首次运行会验证并复制已有 Electron 资料，原目录 `~/Library/Application Support/content-workbench/` 保留；迁移失败会提示错误，不以空白资料掩盖失败。两版资料不自动同步。0.2 会先保存独立的 v1 SQLite 副本再升级到 schema 2；Electron 仍使用原来的独立目录，不能直接打开新版数据库或恢复 `.cwb`。要回退旧 Tauri，可在退出应用后用升级前的 v1 副本另建数据目录；升级后的图片与订阅只在 0.2 中继续使用。
-
-Electron 源码和构建入口继续保留：`npm run dev:electron`、`npm run package:electron`。首发下载包仅提供 Tauri；需要回退时可从源码构建 Electron。构建回退包时也应保留其运行时的第三方许可证。
+内容工作台只有 Tauri 桌面版。早期 Electron 版已停止维护，源码、构建入口和首次运行时的自动迁移均已移除；其资料目录 `~/Library/Application Support/content-workbench/` 不会被读取或修改。仍有 Electron 版资料时，在旧版设置中导出 JSON 文字备份，再在本应用“设置 → 保护资料 → 恢复备份”中导入（只含文字、历史和发布记录）。0.2 会先保存独立的 v1 SQLite 副本再升级到 schema 2；要回退旧 Tauri，可在退出应用后用升级前的 v1 副本另建数据目录；升级后的图片与订阅只在 0.2 中继续使用。
 
 图片支持 PNG、JPEG、GIF 和 WebP，单张不超过 10 MB，总量不超过 128 MB（最多 512 张）。订阅最多同时启用 50 个来源，每次取最近最多 200 条、总关联条目上限 20,000，订阅缓存上限 96 MB；仅在添加和点击更新时联网。RSS 显示源站提供的纯文本内容，完整排版与未提供的正文请打开原文。
 

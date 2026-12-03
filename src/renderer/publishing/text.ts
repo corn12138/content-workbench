@@ -15,6 +15,12 @@ export function checkXText(text: string) {
   };
 }
 
+/** True when the body opens with a level-one heading that repeats the title. */
+export function repeatsTitle(title: string, body: string) {
+  const first = body.trimStart().split(/\r?\n/, 1)[0] ?? "";
+  return !!title.trim() && /^#\s/.test(first) && first.replace(/^#\s+/, "").trim() === title.trim();
+}
+
 export function initialXText(title: string, body: string) {
   // Long-form drafts can reach a million characters; only short ones can become a post.
   if (body.length > 2000) return title.trim();

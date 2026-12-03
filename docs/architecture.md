@@ -7,12 +7,11 @@ Tauri 2 承载桌面窗口，React 管理界面，Rust 管理业务校验、SQLi
 | `src/renderer` | 稿件、阅读、发布记录与设置；编辑保存及退出协调；界面令牌见 `design-tokens.css` |
 | `src/shared` | TypeScript 业务契约 |
 | `src-tauri/src/store` | Rust 业务规则、版本与备份完整性检查 |
-| `src-tauri/src` | 原生命令、受限文件操作、迁移与窗口生命周期 |
-| `src/core` 与 `src/desktop` | Electron 回退内核和桌面层 |
+| `src-tauri/src` | 原生命令、受限文件操作与窗口生命周期 |
 
 前端通过明确的业务命令操作资料。原生窗口限制导航和新窗口；Markdown 与订阅 HTML 先净化再构造 React 节点（不注入 HTML），外链只允许普通 HTTP/HTTPS。数据库使用事务，恢复前验证格式与关联关系，并保留恢复副本。
 
-Electron 与 Tauri 使用独立目录。Tauri 0.2 仍可导入旧 JSON，但默认导出完整 `.cwb`；Electron 保持旧版文字功能，拒绝 schema 2。升级前保留独立 v1 数据库。迁移对旧库做只读在线备份，在临时目录验证导出与恢复往返，再安装到尚不存在的目标。已有目标资料不会被覆盖。
+应用只有 Tauri 桌面层。恢复仍可导入旧版 JSON 文字备份（包括已停止维护的 Electron 版导出的备份），默认导出完整 `.cwb`。每次 schema 升级前保留独立的旧版数据库副本。
 
 关闭窗口先要求前端提交未保存的修改，原生端等待完成；无响应时提供恢复选择。调试冒烟钩子不进入 release 构建，数据和钥匙串探针必须显式启用 `probes` feature。
 

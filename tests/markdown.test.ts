@@ -59,7 +59,8 @@ test("sanitized HTML keeps details and formatting without active content or remo
     html,
     /<script|<style|<iframe|<form|onerror=|onclick=|src="https:|javascript:|secret\(\)/,
   );
-  assert.match(html, /尚未保存在本机/);
+  // Remote images never load on render: the placeholder offers an explicit, cookie-free load.
+  assert.match(html, /外链图片：未命名<button type="button">加载这张图片<\/button>/);
 });
 
 test("headings and footnotes have resolvable scoped anchors including encoded Chinese fragments", () => {

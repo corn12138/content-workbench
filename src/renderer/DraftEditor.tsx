@@ -142,14 +142,8 @@ export function DraftEditor({
     setExporting(true);
     const fields = editor.latest();
     try {
-      if (api.exportCurrent) {
-        const receipt = await api.exportCurrent(fields);
-        if (receipt) notify(exportOutcome(receipt, !!editor.error));
-      } else {
-        // Fallback for builds without the snapshot command: save first so the exported copy is current.
-        await editor.flush();
-        if (await api.exportDraft(draft.id)) notify("已导出 Markdown");
-      }
+      const receipt = await api.exportCurrent(fields);
+      if (receipt) notify(exportOutcome(receipt, !!editor.error));
     } catch (error) {
       notify(`未能导出：${errorMessage(error)} 编辑区内容仍保留。`);
     } finally {
@@ -157,13 +151,13 @@ export function DraftEditor({
     }
   };
   const insertImage = () => {
-    if (!api.insertImage || imagePending.current) return;
+    if (imagePending.current) return;
     const start = textarea.current?.selectionStart;
     const end = textarea.current?.selectionEnd;
     setImageBusy(true);
     const operation = (async () => {
       await editor.flush();
-      const reference = await api.insertImage!();
+      const reference = await api.insertImage();
       if (!reference) return;
       const body = editor.latest().body;
       const from = Math.min(start ?? body.length, body.length);
@@ -208,6 +202,21 @@ export function DraftEditor({
     if (moreMenu.current) moreMenu.current.open = false;
   };
   const saving = editor.status === "保存中…";
+  const openHistory = async () => {
+    const items = await api.revisions(draft.id);
+    setHistory(items);
+    const first = groupHistory(items, editor.current().revision, new Set(publishedRevisions))[0];
+    setSelectedRevision(first?.head.revision ?? items[0] ?? null);
+  };
+  const [keeping, setKeeping] = useState(false);
+  const keepMine = () => {
+    setKeeping(true);
+    void editor
+      .keepMine()
+      .then(() => notify("已保存你的修改，另一处的内容保留在历史版本中"))
+      .catch((error) => notify(errorMessage(error)))
+      .finally(() => setKeeping(false));
+  };
   const bodyEmpty = !editor.fields.body.trim();
   return (
     <section
@@ -261,8 +270,7 @@ export function DraftEditor({
           {editor.error ? "未保存" : editor.status}
         </span>
         <span className="spacer" />
-        {api.insertImage && (
-          <button
+        <button
             type="button"
             className="button quiet small"
             onClick={insertImage}
@@ -274,7 +282,6 @@ export function DraftEditor({
             <ImagePlus size={14} aria-hidden="true" />
             <span className="toolbar-label">{imageBusy ? "正在保存图片…" : "插入图片"}</span>
           </button>
-        )}
         <button
           type="button"
           ref={historyButton}
@@ -282,12 +289,10 @@ export function DraftEditor({
           aria-label="历史版本"
           title="历史版本"
           onClick={() =>
-            void run(async () => {
-              const items = await api.revisions(draft.id);
-              setHistory(items);
-              const first = groupHistory(items, editor.current().revision, new Set(publishedRevisions))[0];
-              setSelectedRevision(first?.head.revision ?? items[0] ?? null);
-            })
+            // During a conflict saving first would fail; the history is only looked at, not changed.
+            editor.conflict
+              ? void openHistory().catch((error) => notify(errorMessage(error)))
+              : void run(openHistory)
           }
         >
           <History size={14} aria-hidden="true" />
@@ -318,7 +323,7 @@ export function DraftEditor({
               }}
             >
               <Download size={15} aria-hidden="true" />
-              {api.insertImage ? "导出（含图片）" : "导出 Markdown"}
+              导出（含图片）
             </button>
             <button
               type="button"
@@ -362,7 +367,37 @@ export function DraftEditor({
           {preparing ? "继续准备发布" : "准备发布"}
         </button>
       </header>
-      {editor.error && (
+      {editor.conflict ? (
+        <div className="notice warning banner draft-conflict" role="alert">
+          <TriangleAlert size={16} aria-hidden="true" />
+          <div className="notice-body">
+            <span className="notice-title">这篇稿件在别处有更新。</span>
+            <p>
+              你的修改还在编辑区，没有覆盖另一处的内容。可以先查看历史版本；保留你的修改会把它保存为新版本，另一处的内容仍留在历史中。
+            </p>
+            <div className="notice-actions">
+              <button
+                type="button"
+                className="button"
+                disabled={!!history}
+                onClick={() => void openHistory().catch((error) => notify(errorMessage(error)))}
+              >
+                <History size={14} aria-hidden="true" />
+                查看历史版本
+              </button>
+              <button
+                type="button"
+                className="button primary"
+                disabled={keeping || saving}
+                aria-busy={keeping}
+                onClick={keepMine}
+              >
+                {keeping ? "正在保存…" : "保留我的修改"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : editor.error && (
         <div className="notice danger banner" role="alert">
           <TriangleAlert size={16} aria-hidden="true" />
           <div className="notice-body">
@@ -525,7 +560,8 @@ export function DraftEditor({
             <button
               type="button"
               className="button primary"
-              disabled={!selectedRevision || selectedRevision.revision === editor.current().revision}
+              disabled={editor.conflict || !selectedRevision || selectedRevision.revision === editor.current().revision}
+              title={editor.conflict ? "先处理“在别处有更新”的提示，再恢复版本" : undefined}
               onClick={() =>
                 selectedRevision &&
                 void run(async () => {

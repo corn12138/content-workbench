@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, CircleCheckBig, CircleHelp, ExternalLink, Info, PenLine, Search, Send, Trash2 } from "lucide-react";
+import { ChevronDown, CircleCheckBig, CircleHelp, ExternalLink, PenLine, Search, Send, Trash2 } from "lucide-react";
 import type { Draft, Feedback, Publication } from "../shared/contracts";
 import { RecordDetail } from "./records/RecordDetail";
 import { feedbackFor, searchPublications } from "./records/feedback";
@@ -48,13 +48,12 @@ export function RecordsView({
   const [removing, setRemoving] = useState<Publication | null>(null);
   const [removeBusy, setRemoveBusy] = useState(false);
   const context = useContextMenu();
-  const canRemove = !!api.removePublication;
   const opened = publications.find((item) => item.id === open);
-  useDeleteShortcut(canRemove && opened ? () => setRemoving(opened) : null);
+  useDeleteShortcut(opened ? () => setRemoving(opened) : null);
   const remove = async (item: Publication) => {
     setRemoveBusy(true);
     try {
-      await api.removePublication!(item.id);
+      await api.removePublication(item.id);
       setRemoving(null);
       if (open === item.id) setOpen(null);
       await onChanged();
@@ -81,7 +80,11 @@ export function RecordsView({
         <header className="page-heading" data-tauri-drag-region>
           <div>
             <h1 id="records-title">发布记录</h1>
-            <p>分享出去的作品都在这里，方便回到平台跟进。</p>
+            <p>
+              {publications.length
+                ? "点作品标题可以回到本地稿件、查看发布时的版本，并记录阅读、点赞等反馈。"
+                : "分享出去的作品都在这里，方便回到平台跟进。"}
+            </p>
           </div>
           {publications.length > 0 && (
             <div className="records-tools">
@@ -144,15 +147,6 @@ export function RecordsView({
           </div>
         ) : (
           <>
-            <div className="notice info">
-              <Info size={15} aria-hidden="true" />
-              <div className="notice-body">
-                <p>
-                  展开作品可回到本地稿件、查看发布时的版本，并手动记录阅读、点赞等反馈。X 作品连接官方 API
-                  后可读取公开数据；评论内容和掘金数据不会自动获取。
-                </p>
-              </div>
-            </div>
             <div className="record-row record-head" aria-hidden="true">
               <span>作品</span>
               <span>平台</span>
@@ -161,7 +155,11 @@ export function RecordsView({
               <span />
             </div>
             <ul className="record-list" aria-label="已记录的作品">
-              {visible.map((item) => (
+              {visible.map((item) => {
+                const notes = feedbackFor(feedback, item.id).length;
+                const expanded = open === item.id;
+                const toggle = () => setOpen((value) => (value === item.id ? null : item.id));
+                return (
                 <li className={`record-item${open === item.id ? " open" : ""}`} key={item.id}>
                 <div
                   className="record-row"
@@ -172,15 +170,26 @@ export function RecordsView({
                         icon: <ExternalLink size={15} aria-hidden="true" />,
                         run: () => void api.openExternal(item.url).catch((e) => notify(errorMessage(e))),
                       },
-                      ...(canRemove
-                        ? [{ label: "移除本地记录…", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, run: () => setRemoving(item) }]
-                        : []),
+                      { label: "移除本地记录…", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, run: () => setRemoving(item) },
                     ])
                   }
                 >
                   <div className="record-main">
-                    <h2>{item.title || "未命名稿件"}</h2>
-                    <p>{item.url}</p>
+                    <h2>
+                      <button
+                        type="button"
+                        className="record-title"
+                        aria-expanded={expanded}
+                        aria-controls={`record-detail-${item.id}`}
+                        onClick={toggle}
+                      >
+                        {item.title || "未命名稿件"}
+                      </button>
+                    </h2>
+                    <p>
+                      <span className="record-url">{item.url}</span>
+                      {notes > 0 && <span className="record-notes">{notes} 条反馈</span>}
+                    </p>
                   </div>
                   <span className="platform-mark">
                     <i aria-hidden="true">{item.platform === "juejin" ? "掘" : "X"}</i>
@@ -209,29 +218,33 @@ export function RecordsView({
                     </button>
                     <button
                       type="button"
-                      className="icon-button"
-                      aria-expanded={open === item.id}
-                      aria-label={`${open === item.id ? "收起" : "展开"}详情：${item.title || "未命名稿件"}`}
-                      onClick={() => setOpen((value) => (value === item.id ? null : item.id))}
+                      className="button quiet small record-toggle"
+                      aria-expanded={expanded}
+                      aria-controls={`record-detail-${item.id}`}
+                      aria-label={`${expanded ? "收起" : "展开"}详情：${item.title || "未命名稿件"}`}
+                      onClick={toggle}
                     >
-                      <ChevronDown size={15} className="chevron" aria-hidden="true" />
+                      {expanded ? "收起" : "详情"}
+                      <ChevronDown size={14} className="chevron" aria-hidden="true" />
                     </button>
                   </span>
                 </div>
-                {open === item.id && (
+                {expanded && (
                   <RecordDetail
+                    id={`record-detail-${item.id}`}
                     publication={item}
                     draft={drafts.find((draft) => draft.id === item.draftId)}
                     feedback={feedbackFor(feedback, item.id)}
                     onOpenDraft={onOpenDraft}
                     onChanged={onChanged}
                     removed={removedDrafts.some((entry) => entry.draftId === item.draftId)}
-                    onRemove={canRemove ? () => setRemoving(item) : undefined}
+                    onRemove={() => setRemoving(item)}
                     notify={notify}
                   />
                 )}
                 </li>
-              ))}
+                );
+              })}
             </ul>
             {!visible.length && (
               <p className="list-empty">

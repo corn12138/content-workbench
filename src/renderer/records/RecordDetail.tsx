@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, FileText, History, PenLine, RefreshCw, Trash2 } from "lucide-react";
+import { FileText, History, PenLine, RefreshCw, Trash2 } from "lucide-react";
 import type { Draft, Feedback, Publication, Revision } from "../../shared/contracts";
 import { api, errorMessage } from "../api";
 import { Markdown } from "../Markdown";
@@ -26,6 +26,7 @@ const timeFormat = new Intl.DateTimeFormat("zh-CN", {
  * remove a manual record (local only), and keep a history of feedback observations.
  */
 export function RecordDetail({
+  id,
   publication,
   draft,
   feedback,
@@ -35,6 +36,8 @@ export function RecordDetail({
   removed,
   notify,
 }: {
+  /** Element id the row's expand controls point at. */
+  id?: string;
   publication: Publication;
   draft: Draft | undefined;
   /** The draft was deleted but is kept hidden for this record. */
@@ -101,7 +104,7 @@ export function RecordDetail({
   const saveCorrection = () =>
     void task(async () => {
       if (!validPublicationURL(platform, url)) throw new Error("请粘贴同一平台的完整作品链接。");
-      await api.updatePublication!(publication.id, url.trim());
+      await api.updatePublication(publication.id, url.trim());
       setEditing(false);
       await onChanged();
       notify("链接已更正。只更新了本地记录，线上作品没有变化。");
@@ -116,7 +119,7 @@ export function RecordDetail({
       if (!observedAt) return setFormError("请填写观察时间。");
       if (Object.values(parsed.metrics).every((v) => v === null) && !note.trim())
         return setFormError("请至少填写一项数据或跟进笔记。");
-      await api.saveFeedback!({ publicationId: publication.id, observedAt, metrics: parsed.metrics, note });
+      await api.saveFeedback({ publicationId: publication.id, observedAt, metrics: parsed.metrics, note });
       setRecording(false);
       setValues({});
       setNote("");
@@ -126,7 +129,7 @@ export function RecordDetail({
     });
 
   const sync = async () => {
-    if (syncing || !api.xMetrics) return;
+    if (syncing) return;
     const id = publication.id;
     setSyncing(true);
     setSyncError("");
@@ -144,7 +147,7 @@ export function RecordDetail({
   const manual = publication.confirmation === "manual";
   const lastApi = feedback.find((item) => item.source === "api");
   return (
-    <div className="record-detail" role="region" aria-label={`作品详情：${publication.title || "未命名稿件"}`}>
+    <div className="record-detail" id={id} role="region" aria-label={`作品详情：${publication.title || "未命名稿件"}`}>
       <section className="record-detail-section">
         <h3>本地稿件</h3>
         <p className="field-help">{versionStatus(publication, draft, removed)}</p>
@@ -161,14 +164,6 @@ export function RecordDetail({
               查看发布时的版本
             </button>
           )}
-          <button
-            type="button"
-            className="button quiet small"
-            onClick={() => void api.openExternal(publication.url).catch((e) => notify(errorMessage(e)))}
-          >
-            <ExternalLink size={13} aria-hidden="true" />
-            打开作品
-          </button>
         </div>
         {revisionError && <p className="field-error">{revisionError}</p>}
         {revision === null && <p className="field-help">找不到发布时的版本。</p>}
@@ -215,7 +210,7 @@ export function RecordDetail({
           </div>
         ) : (
           <div className="inline-actions">
-            {manual && api.updatePublication && (
+            {manual && (
               <button type="button" className="button quiet small" disabled={busy} onClick={() => setEditing(true)}>
                 <PenLine size={13} aria-hidden="true" />
                 更正链接
@@ -238,22 +233,21 @@ export function RecordDetail({
 
       <section className="record-detail-section">
         <h3>反馈记录</h3>
-        {api.saveFeedback ? (
-          <>
+        <>
             <div className="inline-actions">
               {!recording && (
                 <button type="button" className="button small" disabled={busy} onClick={() => setRecording(true)}>
                   记录反馈
                 </button>
               )}
-              {platform === "x" && api.xMetrics && (
+              {platform === "x" && (
                 <button type="button" className="button quiet small" disabled={syncing} aria-busy={syncing} onClick={() => void sync()}>
                   <RefreshCw size={13} className={syncing ? "spin" : undefined} aria-hidden="true" />
                   {syncing ? "正在读取…" : "从 X 读取公开数据"}
                 </button>
               )}
             </div>
-            {platform === "x" && api.xMetrics && (
+            {platform === "x" && (
               <p className="field-help">
                 需要已连接的官方 API 账号，每次读取可能消耗 X API 额度；不读取评论内容。
                 {lastApi ? `上次读取：${timeFormat.format(new Date(lastApi.observedAt))}。` : ""}
@@ -322,10 +316,7 @@ export function RecordDetail({
                 </div>
               </div>
             )}
-          </>
-        ) : (
-          <p className="field-help">反馈记录请使用 Tauri 版。</p>
-        )}
+        </>
         {feedback.length > 0 ? (
           <ol className="feedback-history" aria-label="反馈历史">
             {feedback.map((item) => (
@@ -335,14 +326,14 @@ export function RecordDetail({
                   <span className={item.source === "api" ? "badge accent" : "badge"}>
                     {item.source === "api" ? "X 公开数据" : "手动记录"}
                   </span>
-                  {item.source === "manual" && api.deleteFeedback && (
+                  {item.source === "manual" && (
                     <button
                       type="button"
                       className="link-button"
                       disabled={busy}
                       onClick={() =>
                         void task(async () => {
-                          await api.deleteFeedback!(item.id);
+                          await api.deleteFeedback(item.id);
                           await onChanged();
                         })
                       }

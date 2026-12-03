@@ -31,7 +31,7 @@ export function LocalImage({
     /^assets\/([a-f0-9]{64}\.(?:png|jpg|gif|webp))$/,
   )?.[1];
   useEffect(() => {
-    if (!name || !api.assetData) return;
+    if (!name) return;
     let active = true;
     void api.assetData(name).then(
       (url) => {
@@ -68,7 +68,7 @@ export function LocalImage({
     );
   return (
     <span className="image-placeholder" role="status">
-      {remote && api.remoteImagePreview ? (
+      {remote ? (
         <>
           {current?.error || `外链图片：${alt || "未命名"}`}
           <button
@@ -77,7 +77,7 @@ export function LocalImage({
             onClick={() => {
               const generation = ++request.current;
               setRemoteBusy(remote);
-              void api.remoteImagePreview!(remote)
+              void api.remoteImagePreview(remote)
                 .then(
                   (url) => {
                     if (generation === request.current)
@@ -102,7 +102,7 @@ export function LocalImage({
         </>
       ) : (
         <>
-          {name && api.assetData
+          {name
             ? current?.error || "正在读取图片…"
             : `图片：${alt || "未命名"}（尚未保存在本机，请插入图片或从文章目录导入）`}
         </>

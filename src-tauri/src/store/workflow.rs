@@ -145,6 +145,17 @@ impl WorkbenchStore {
     }
 
     /// Records per-image results for the revision they were produced from.
+    /// Errors of the stored image results by position, so a retry of one image keeps the others' causes.
+    pub fn prepared_image_errors(&self, draft_id: &str) -> Result<std::collections::BTreeMap<i64, String>, String> {
+        Ok(self
+            .preparation(draft_id, "juejin")?
+            .map(|p| p.images)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|image| image.error.map(|error| (image.position, error)))
+            .collect())
+    }
+
     pub fn save_image_results(
         &mut self,
         draft: &Draft,

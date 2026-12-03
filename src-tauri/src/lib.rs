@@ -7,7 +7,6 @@ mod image_preview;
 mod lifecycle;
 mod local_settings;
 pub mod opml;
-mod migration;
 mod prepared_images;
 mod publishing;
 #[cfg(debug_assertions)]
@@ -87,9 +86,6 @@ pub fn run() {
             commands::open_external,
             commands::info,
             files::import_markdown,
-            files::export_draft,
-            files::backup,
-            files::restore_backup,
             files::insert_image,
             commands::asset_data,
             image_preview::remote_image_preview,
@@ -113,21 +109,7 @@ pub fn run() {
             } else {
                 app.path().app_data_dir()?
             };
-            let opening = (|| -> Result<store::WorkbenchStore, String> {
-                // Test overrides stay isolated; normal first launch copies the previous app's data once.
-                if std::env::var_os("WORKBENCH_TAURI_DATA_DIR").is_none() {
-                    let source = if cfg!(debug_assertions) {
-                        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.local-data")
-                    } else {
-                        app.path()
-                            .data_dir()
-                            .map_err(|e| e.to_string())?
-                            .join("content-workbench")
-                    };
-                    migration::prepare(&source, &directory)?;
-                }
-                store::WorkbenchStore::open(directory.clone())
-            })();
+            let opening = store::WorkbenchStore::open(directory.clone());
             let (store, startup_error) = match opening {
                 Ok(store) => (Some(Mutex::new(store)), None),
                 Err(error) => (None, Some(error)),

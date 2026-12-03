@@ -47,6 +47,9 @@ fn progress(app: &AppHandle, stage: &str, message: &str) {
     );
 }
 
+/// Shown when the release page cannot be reached; the UI recognises it to explain what happens next.
+pub const OFFLINE_CHECK: &str = "暂时无法连接发行页。";
+
 #[tauri::command]
 pub async fn check_update(
     window: WebviewWindow,
@@ -71,7 +74,7 @@ pub async fn check_update(
         .map_err(|_| "更新配置不可用，请从发行页下载。")?
         .check()
         .await
-        .map_err(|_| "暂时无法获取更新，请稍后重试或查看发行页。")?;
+        .map_err(|_| OFFLINE_CHECK)?;
     if let Some(value) = &update {
         validate_download(value)?;
     }

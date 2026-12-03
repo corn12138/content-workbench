@@ -6,6 +6,6 @@ This inventory includes installed npm production dependencies and the resolved m
 
 See third-party/inventory.json for exact versions and source URLs, and third-party/licenses/ for original license texts. MPL-2.0 components are unmodified; their exact published source archives are included in third-party/sources/. You may obtain, modify and redistribute those components under MPL-2.0. SQLite bundled through libsqlite3-sys is in the public domain; see https://www.sqlite.org/copyright.html.
 
-The application's document icon is generated from assets/icon.svg. Lucide icons retain their upstream ISC license. Electron is a source-level fallback; this Tauri release does not redistribute the Electron runtime.
+The application's document icon is generated from assets/icon.svg. Lucide icons retain their upstream ISC license.
 
 Packages recorded: 612. Regenerate with npm ci followed by npm run licenses on macOS arm64.

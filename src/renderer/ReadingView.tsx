@@ -34,7 +34,7 @@ export function ReadingView(props: ReadingViewProps) {
   const layout = useLayout();
   const [library, setLibrary] = useState<Library>({ feeds: [], items: [] });
   const previewIndex = useMemo(() => readingIndex(library.items), [library.items]);
-  const [libraryLoaded, setLibraryLoaded] = useState(!api.library);
+  const [libraryLoaded, setLibraryLoaded] = useState(false);
   const readings = useMemo(
     () => orderReadings(props.items, library.items),
     [props.items, library.items],
@@ -183,7 +183,7 @@ export function ReadingView(props: ReadingViewProps) {
 
   /** Builds one draft from the chosen notes in the visible order; notes are saved first. */
   const compose = async () => {
-    if (busy || !api.composeNotes) return;
+    if (busy) return;
     const ids = visible.filter((item) => chosen.has(item.id)).map((item) => item.id);
     if (!ids.length) return;
     setBusy(true);
@@ -286,31 +286,27 @@ export function ReadingView(props: ReadingViewProps) {
           <ChevronDown size={13} aria-hidden="true" />
         </summary>
         <div className="menu-items" role="menu">
-          {api.library && (
-            <button type="button" role="menuitem" onClick={() => startAdding("feed")}>
-              <Rss size={15} aria-hidden="true" />
-              添加订阅
-            </button>
-          )}
+          <button type="button" role="menuitem" onClick={() => startAdding("feed")}>
+            <Rss size={15} aria-hidden="true" />
+            添加订阅
+          </button>
           <button type="button" role="menuitem" onClick={() => startAdding("link")}>
             <Link2 size={15} aria-hidden="true" />
             添加文章链接
           </button>
-          {api.opmlPreview && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                if (addMenu.current) addMenu.current.open = false;
-                setAdding(null);
-                setPane("list");
-                setImporting(true);
-              }}
-            >
-              <FileUp size={15} aria-hidden="true" />
-              导入订阅列表（OPML）
-            </button>
-          )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              if (addMenu.current) addMenu.current.open = false;
+              setAdding(null);
+              setPane("list");
+              setImporting(true);
+            }}
+          >
+            <FileUp size={15} aria-hidden="true" />
+            导入订阅列表（OPML）
+          </button>
         </div>
       </details>
     </div>
@@ -318,21 +314,19 @@ export function ReadingView(props: ReadingViewProps) {
 
   const tools = (
     <>
-      {api.library && (
-        <FeedPanel
-          library={library}
-          readings={props.items}
-          onLibrary={(next) => {
-            setLibrary(next);
-            setLibraryLoaded(true);
-          }}
-          onRefresh={props.onRefresh}
-          adding={adding === "feed"}
-          setAdding={(value) => setAdding(value ? "feed" : null)}
-          importing={importing}
-          setImporting={setImporting}
-        />
-      )}
+      <FeedPanel
+        library={library}
+        readings={props.items}
+        onLibrary={(next) => {
+          setLibrary(next);
+          setLibraryLoaded(true);
+        }}
+        onRefresh={props.onRefresh}
+        adding={adding === "feed"}
+        setAdding={(value) => setAdding(value ? "feed" : null)}
+        importing={importing}
+        setImporting={setImporting}
+      />
       {adding === "link" && (
         <ReadingAddForm
           url={url}
@@ -387,7 +381,7 @@ export function ReadingView(props: ReadingViewProps) {
           composing={composing ? chosen : null}
           onDelete={requestRemove}
           onCompose={
-            api.composeNotes && props.items.some((item) => item.note.trim())
+            props.items.some((item) => item.note.trim())
               ? () => {
                   setComposing(true);
                   setChosen(new Set());
@@ -465,12 +459,10 @@ export function ReadingView(props: ReadingViewProps) {
             </p>
             {!readings.length && (
               <div className="actions">
-                {api.library && (
-                  <button type="button" className="button primary" onClick={() => startAdding("feed")}>
-                    <Rss size={15} aria-hidden="true" />
-                    添加订阅
-                  </button>
-                )}
+                <button type="button" className="button primary" onClick={() => startAdding("feed")}>
+                  <Rss size={15} aria-hidden="true" />
+                  添加订阅
+                </button>
                 <button type="button" className="button" onClick={() => startAdding("link")}>
                   <Link2 size={15} aria-hidden="true" />
                   添加文章链接
@@ -478,9 +470,7 @@ export function ReadingView(props: ReadingViewProps) {
               </div>
             )}
             <span className="fine">
-              {api.library
-                ? "订阅只在你添加或点击“更新订阅”时联网，关闭应用后不会继续更新。"
-                : "资料和笔记保存在你的电脑上。"}
+              订阅只在你添加或点击“更新订阅”时联网，关闭应用后不会继续更新。
             </span>
           </div>
         )

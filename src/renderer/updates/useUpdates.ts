@@ -33,11 +33,11 @@ export function useUpdates() {
     };
   }, []);
   useEffect(
-    () => api.onUpdateProgress?.((progress) => dispatch({ type: "installProgress", progress })),
+    () => api.onUpdateProgress((progress) => dispatch({ type: "installProgress", progress })),
     [],
   );
   const check = useCallback(async (quiet = false) => {
-    if (!api.checkUpdate || pending.current) return;
+    if (pending.current) return;
     pending.current = true;
     dispatch({ type: "checkStart", quiet });
     write(checkedKey, String(Date.now()));
@@ -59,7 +59,7 @@ export function useUpdates() {
   const attempted = useRef<string | null>(null);
   const version = state.available?.version;
   useEffect(() => {
-    if (!automatic || !version || !api.downloadUpdate || state.staged === version) return;
+    if (!automatic || !version || state.staged === version) return;
     if (attempted.current === version) return;
     attempted.current = version;
     dispatch({ type: "downloadStart" });
@@ -69,7 +69,7 @@ export function useUpdates() {
     );
   }, [automatic, version, state.staged]);
   useEffect(() => {
-    if (!automatic || !api.checkUpdate) return;
+    if (!automatic) return;
     const tick = () => {
       const age = Date.now() - Number(read(checkedKey) || 0);
       if (!Number.isFinite(age) || age < 0 || age >= 24 * 60 * 60 * 1000)
@@ -83,7 +83,7 @@ export function useUpdates() {
     };
   }, [automatic, check]);
   const install = async () => {
-    if (!state.available || !api.installUpdate || pending.current) return;
+    if (!state.available || pending.current) return;
     pending.current = true;
     dispatch({ type: "installStart" });
     try {

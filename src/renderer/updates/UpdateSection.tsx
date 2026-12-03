@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown, CircleAlert, ExternalLink, LoaderCircle, RefreshCw, RotateCcw } from "lucide-react";
 import { api, errorMessage } from "../api";
 import type { Updates } from "./useUpdates";
-import { updateNotices } from "./updateState";
+import { OFFLINE_CHECK, updateNotices } from "./updateState";
 
 const releasePage = "https://github.com/corn12138/content-workbench/releases";
 
@@ -18,17 +18,18 @@ export function UpdateSection({
   notify: (text: string) => void;
   version?: string;
 }) {
-  if (!api.checkUpdate) return null;
-  const notices = updateNotices(updates.state);
+  const notices = updateNotices(updates.state, updates.automatic);
   const openBackups = () =>
-    void api.openUpdateBackups?.().catch((e) => notify(errorMessage(e)));
+    void api.openUpdateBackups().catch((e) => notify(errorMessage(e)));
   const openReleases = () =>
     void api.openExternal(releasePage).catch((e) => notify(errorMessage(e)));
   // Check and install results are shown on separate lines so one never reads as the other.
   const checkStatus = updates.checking
     ? "正在连接发行页…"
     : updates.state.check.error
-      ? "检查未完成"
+      ? updates.state.check.error === OFFLINE_CHECK
+        ? "暂时无法连接发行页"
+        : "检查未完成"
       : updates.state.check.message || (updates.automatic ? "自动更新已开启" : "自动更新已关闭");
   const stagedStatus = updates.installOnQuit
     ? `${updates.installOnQuit} 已下载并通过签名校验，将在退出时安装`
@@ -42,9 +43,9 @@ export function UpdateSection({
       : "";
   return (
     <section className="settings-section" aria-labelledby="settings-updates">
-      <h2 id="settings-updates">
+      <h2 id="settings-updates" tabIndex={-1}>
         <RefreshCw size={18} aria-hidden="true" />
-        应用更新
+        更新与维护
       </h2>
       <p>
         {updates.automatic
@@ -94,7 +95,12 @@ export function UpdateSection({
         )}
       </div>
       {notices.map((notice) => (
-        <div className="notice danger update-failure" role="alert" key={notice.kind} data-kind={notice.kind}>
+        <div
+          className={`notice ${notice.tone ?? "danger"} update-failure`}
+          role={notice.tone ? "status" : "alert"}
+          key={notice.kind}
+          data-kind={notice.kind}
+        >
           <CircleAlert size={16} aria-hidden="true" />
           <div className="notice-body">
             <span className="notice-title">{notice.title}</span>
