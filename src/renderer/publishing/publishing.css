@@ -13,11 +13,49 @@
 .publish-of {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--cw-space-2);
+  font-size: var(--cw-text-sm);
+  color: var(--cw-text-tertiary);
+}
+.publish-of-title {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  color: var(--cw-text-secondary);
+}
+.publish-of-meta {
+  flex: none;
+  font-size: var(--cw-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+[data-layout="compact"] .publish-of-meta {
+  display: none;
+}
+/* One sentence that answers "what now"; derived from local state, never a success claim. */
+.next-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cw-space-2);
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--cw-radius-md);
+  background: var(--cw-accent-softer);
+  color: var(--cw-text);
   font-size: var(--cw-text-sm);
-  color: var(--cw-text-tertiary);
+  line-height: var(--cw-leading-ui);
+}
+.next-step svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--cw-accent-text);
+}
+.next-step strong {
+  margin-right: 6px;
+  color: var(--cw-accent-text);
+  font-weight: var(--cw-weight-semibold);
 }
 [data-layout="compact"] .publish-header .kbd {
   display: none;
@@ -275,6 +313,16 @@ ul.disclosure-body {
 .image-failed {
   color: var(--cw-danger-text);
   text-align: right;
+}
+.image-skipped {
+  color: var(--cw-warning-text);
+  text-align: right;
+}
+/* Per-image retry / skip sit on their own row under the failed image, aligned with its source. */
+.image-results .image-actions {
+  grid-column: 2 / -1;
+  justify-content: flex-end;
+  gap: var(--cw-space-1);
 }
 .publish-rail > .segmented.full {
   margin-bottom: var(--cw-space-1);

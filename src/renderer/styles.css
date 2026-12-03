@@ -252,6 +252,8 @@ svg {
 [data-layout="compact"] .list-pane {
   width: auto;
   flex: 1;
+  /* Long unbroken titles must not widen the pane past the window and push its actions off-screen. */
+  min-width: 0;
   border-right: 0;
 }
 .list-head {
@@ -1224,7 +1226,7 @@ textarea::placeholder {
 }
 .record-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 84px 150px 124px 140px;
+  grid-template-columns: minmax(0, 1fr) 72px 136px 112px 168px;
   align-items: center;
   gap: 16px;
   padding: 14px 4px;
@@ -1250,13 +1252,37 @@ textarea::placeholder {
   overflow-wrap: anywhere;
 }
 .record-main p {
+  display: flex;
+  gap: var(--cw-space-2);
   margin: 2px 0 0;
+  font-size: var(--cw-text-xs);
+  color: var(--cw-text-tertiary);
+}
+.record-url {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   font-family: var(--cw-font-mono);
-  font-size: var(--cw-text-xs);
-  color: var(--cw-text-tertiary);
+}
+.record-notes {
+  flex: none;
+}
+/* The title is the way into details: a plain-looking button, keyboard reachable, never hover-only. */
+.record-title {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.record-title:hover {
+  color: var(--cw-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .record-time {
   color: var(--cw-text-secondary);
@@ -1302,6 +1328,40 @@ textarea::placeholder {
 }
 
 /* ---------- Settings ---------- */
+.settings-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cw-space-2);
+  padding-bottom: 18px;
+}
+.settings-jump button {
+  display: grid;
+  gap: 1px;
+  min-width: 140px;
+  padding: 7px 12px;
+  border: 1px solid var(--cw-border-subtle);
+  border-radius: var(--cw-radius-md);
+  background: transparent;
+  color: var(--cw-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.settings-jump button:hover {
+  background: var(--cw-surface-hover);
+}
+.settings-jump strong {
+  font-size: var(--cw-text-sm);
+  font-weight: var(--cw-weight-medium);
+}
+.settings-jump span {
+  font-size: var(--cw-text-xs);
+  color: var(--cw-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.settings-section > h2:focus {
+  outline: none;
+}
 .settings-section {
   display: grid;
   gap: 14px;

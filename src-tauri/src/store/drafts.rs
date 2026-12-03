@@ -8,6 +8,9 @@ use sha2::{Digest, Sha256};
 use std::{path::Path, sync::LazyLock};
 use uuid::Uuid;
 
+/// A save based on an older revision; the renderer recognises it and asks before overwriting.
+pub const DRAFT_CONFLICT: &str = "这篇稿件在别处有更新。";
+
 static IMAGE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)!\[[\s\S]*?\]\s*(?:\(|\[)|<img\b").unwrap());
 static HEADING: LazyLock<Regex> =
@@ -44,7 +47,7 @@ impl WorkbenchStore {
         self.transaction(|store| {
             let previous = input.id.as_deref().map(|id| store.get_draft(id)).transpose()?;
             if previous.as_ref().is_some_and(|draft| input.expected_revision != Some(draft.revision)) {
-                return Err("稿件已发生变化。请重新打开最新内容后再保存。".into());
+                return Err(DRAFT_CONFLICT.into());
             }
             let title = match validation::trim(&input.title) { "" => "未命名稿件", value => value }.to_owned();
             let project = validation::trim(&input.project).to_owned();

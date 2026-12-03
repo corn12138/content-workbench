@@ -17,3 +17,15 @@ export function imageSummary(images: PreparedImage[], resultRevision: number | n
           : `没有可用图片：${failed} 张未能准备。请检查原始链接或重新插入后重试。`;
   return { ready, failed, stale, allReady: allReady && !stale, text };
 }
+
+/**
+ * Whether every image is either prepared or deliberately skipped (to upload by hand on Juejin), with
+ * no outstanding upload-copy warning. Only meaningful for results of the current revision.
+ */
+export function imagesSettled(images: PreparedImage[], skipped: number[], warnings: string[]) {
+  return (
+    images.length > 0 &&
+    !warnings.length &&
+    images.every((image) => image.status === "ready" || skipped.includes(image.position))
+  );
+}

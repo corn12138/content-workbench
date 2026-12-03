@@ -456,3 +456,20 @@
 .reader-content .markdown th {
   background: var(--cw-surface-sunken);
 }
+
+/* Search and source share one row so the article list starts higher. */
+.search-row {
+  display: flex;
+  gap: var(--cw-space-2);
+  min-width: 0;
+}
+.search-row .search-box {
+  flex: 1 1 60%;
+  min-width: 0;
+}
+.search-row .source-select {
+  flex: 0 1 40%;
+  min-width: 0;
+  max-width: 150px;
+  text-overflow: ellipsis;
+}

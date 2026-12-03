@@ -3,11 +3,13 @@ import { Archive, ArchiveRestore, FileText, FileUp, HardDrive, Plus, Search, Tra
 import type { Draft, Publication } from "../shared/contracts";
 import { excerpt, updatedLabel } from "./draftText";
 import { useContextMenu } from "./deletion/ContextMenu";
-import { deleteShortcutLabel } from "./shortcuts";
+import { deleteShortcutLabel, shortcutLabel } from "./shortcuts";
 
 interface Props {
   drafts: Draft[];
   publications: Publication[];
+  /** Unfinished publishing preparation per draft id. */
+  pending?: Map<string, Publication["platform"][]>;
   active: Draft | undefined;
   query: string;
   showArchived: boolean;
@@ -29,6 +31,7 @@ const platformName = { juejin: "掘金", x: "X" } as const;
 export function DraftsView({
   drafts,
   publications,
+  pending,
   active,
   query,
   showArchived,
@@ -84,6 +87,9 @@ export function DraftsView({
             </button>
           </div>
           <span className="fine">
+            快捷键：{shortcutLabel(navigator.platform, "O")} 导入，{shortcutLabel(navigator.platform, "N")} 新建
+          </span>
+          <span className="fine">
             <HardDrive size={13} aria-hidden="true" />
             稿件、图片和历史版本只保存在这台电脑上，无需注册账号。
           </span>
@@ -99,11 +105,23 @@ export function DraftsView({
           <div className="list-head">
             <div className="pane-header" data-tauri-drag-region>
               <h1>稿件</h1>
-              <button type="button" className="button small" disabled={busy} onClick={onImport}>
+              <button
+                type="button"
+                className="button small"
+                disabled={busy}
+                onClick={onImport}
+                title={`导入 Markdown（${shortcutLabel(navigator.platform, "O")}）`}
+              >
                 <FileUp size={14} aria-hidden="true" />
                 导入
               </button>
-              <button type="button" className="button small" disabled={busy} onClick={onCreate}>
+              <button
+                type="button"
+                className="button small"
+                disabled={busy}
+                onClick={onCreate}
+                title={`新建稿件（${shortcutLabel(navigator.platform, "N")}）`}
+              >
                 <Plus size={14} aria-hidden="true" />
                 新建
               </button>
@@ -141,6 +159,7 @@ export function DraftsView({
             {visible.length ? (
               visible.map((draft) => {
                 const platforms = [...(published.get(draft.id) ?? [])];
+                const preparing = draft.archived ? [] : (pending?.get(draft.id) ?? []);
                 const text = excerpt(draft.body);
                 return (
                   <button
@@ -171,6 +190,11 @@ export function DraftsView({
                       {platforms.length > 0 && (
                         <span className="badge accent">
                           已发布 · {platforms.map((item) => platformName[item]).join("、")}
+                        </span>
+                      )}
+                      {preparing.length > 0 && (
+                        <span className="badge warning">
+                          待发布 · {preparing.map((item) => platformName[item]).join("、")}
                         </span>
                       )}
                       {draft.project && <span className="badge">{draft.project}</span>}

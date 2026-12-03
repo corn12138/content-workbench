@@ -246,3 +246,34 @@ test("Auto update: a verified download installs on quit only when enabled, and a
   const stale = updateReducer(newer, { type: "downloadSucceeded", version: "0.5.0" });
   assert.equal(stale.staged, null);
 });
+
+test("Offline update check: a calm notice that promises a later check only when automatic updates do it", async () => {
+  const { OFFLINE_CHECK } = await import("../src/renderer/updates/updateState");
+  const { readFileSync } = await import("node:fs");
+  // The renderer recognises the native message by value; both sides must stay identical.
+  assert.ok(readFileSync("src-tauri/src/updates.rs", "utf8").includes(`OFFLINE_CHECK: &str = "${OFFLINE_CHECK}"`));
+  const offline = updateReducer(updateReducer(initialUpdateState, { type: "checkStart", quiet: false }), {
+    type: "checkFailed",
+    message: OFFLINE_CHECK,
+    quiet: false,
+  });
+  const [auto] = updateNotices(offline, true);
+  assert.equal(auto.title, "暂时无法连接发行页");
+  assert.equal(auto.tone, "warning");
+  assert.equal(auto.retryLabel, "重试");
+  assert.match(auto.guidance, /稍后会再检查/);
+  const [manual] = updateNotices(offline, false);
+  assert.doesNotMatch(manual.guidance, /稍后会再检查/, "no later check is promised when automatic updates are off");
+  // Any other failure keeps its own message and the error tone.
+  const other = updateReducer(initialUpdateState, { type: "checkFailed", message: "更新配置不可用，请从发行页下载。", quiet: false });
+  const [error] = updateNotices(other, true);
+  assert.equal(error.title, "检查更新未完成");
+  assert.equal(error.tone, undefined);
+});
+
+test("Newer backup: the renderer recognises the native message to offer an update check", async () => {
+  const { NEWER_BACKUP } = await import("../src/renderer/restoreFlow");
+  const { readFileSync } = await import("node:fs");
+  assert.ok(readFileSync("src-tauri/src/store/archive.rs", "utf8").includes(`NEWER_BACKUP: &str = "${NEWER_BACKUP}"`));
+  assert.match(NEWER_BACKUP, /当前资料未修改/);
+});

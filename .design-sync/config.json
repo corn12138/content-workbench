@@ -1,0 +1,66 @@
+{
+  "pkg": "content-workbench-ui",
+  "globalName": "ContentWorkbench",
+  "shape": "package",
+  "srcDir": "../../src/renderer",
+  "tsconfig": "../../tsconfig.json",
+  "componentSrcMap": {
+    "Sidebar": "../../src/renderer/Sidebar.tsx",
+    "ConfirmDelete": "../../src/renderer/deletion/ConfirmDelete.tsx",
+    "XTextField": "../../src/renderer/publishing/XTextField.tsx",
+    "XTextStatus": "../../src/renderer/publishing/XTextField.tsx",
+    "RecordLink": "../../src/renderer/publishing/RecordLink.tsx",
+    "ReadingAddForm": "../../src/renderer/reading/ReadingAddForm.tsx",
+    "NotesPanel": "../../src/renderer/reading/NotesPanel.tsx",
+    "ReadingList": "../../src/renderer/reading/ReadingList.tsx",
+    "DraftsView": "../../src/renderer/DraftsView.tsx",
+    "Markdown": "../../src/renderer/markdown/MarkdownContent.tsx",
+    "MermaidPreview": "../../src/renderer/markdown/MermaidPreview.tsx"
+  },
+  "dtsPropsFor": {
+    "Sidebar": "view: \"drafts\" | \"feedback\" | \"reading\" | \"settings\"; draftCount: number; unreadCount: number; disabled: boolean; onChange: (view: \"drafts\" | \"feedback\" | \"reading\" | \"settings\") => void;",
+    "ConfirmDelete": "/** Dialog heading, e.g. \"删除这篇稿件？\" */ title: string; /** What is removed, then what is kept. Plain sentences, one per line. */ lines: string[]; /** Text of the danger button, e.g. \"删除稿件\". */ confirmLabel: string; busy?: boolean; /** Optional choices (e.g. keep saved articles) rendered above the actions. */ children?: React.ReactNode; onConfirm: () => void; onCancel: () => void;",
+    "DraftsView": "drafts: { id: string; title: string; body: string; project: string; revision: number; archived: boolean; createdAt: string; updatedAt: string }[]; publications: { id: string; draftId: string; draftRevision: number; title: string; platform: \"juejin\" | \"x\"; url: string; confirmedAt: string; confirmation: \"manual\" | \"api\"; correctedAt?: string }[]; /** Unfinished publishing preparation per draft id. */ pending?: Map<string, (\"juejin\" | \"x\")[]>; active: { id: string; title: string; body: string; project: string; revision: number; archived: boolean; createdAt: string; updatedAt: string } | undefined; query: string; showArchived: boolean; busy: boolean; /** Narrow window: hide the list column. */ listHidden: boolean; /** Narrow window: hide the detail column. */ detailHidden: boolean; onQuery: (value: string) => void; onFilter: (archived: boolean) => void; onSelect: (draft: { id: string; title: string; body: string; project: string; revision: number; archived: boolean; createdAt: string; updatedAt: string }) => void; onCreate: () => void; onImport: () => void; onUnarchive: (draft: { id: string; title: string; body: string; project: string; revision: number; archived: boolean; createdAt: string; updatedAt: string }) => void; onArchive: (draft: { id: string; title: string; body: string; project: string; revision: number; archived: boolean; createdAt: string; updatedAt: string }) => void; onDelete?: (draft: { id: string; title: string; body: string; project: string; revision: number; archived: boolean; createdAt: string; updatedAt: string }) => void; /** The detail pane (normally the draft editor) shown beside the list. */ children: React.ReactNode;",
+    "RecordLink": "platform: \"juejin\" | \"x\"; draft: { id: string; title: string; body: string; project: string; revision: number; archived: boolean; createdAt: string; updatedAt: string }; busy: boolean; /** Primary styling when recording the link is the next step. */ primary: boolean; onBusy: (busy: boolean) => void; onRecorded: () => Promise<void>; onViewRecords: () => void; /** Controlled value so an unfinished link survives navigation and restart. */ value?: string; onChange?: (url: string) => void;",
+    "NotesPanel": "record: { id: string; url: string; title: string; note: string; read: boolean; createdAt: string; updatedAt: string }; /** Display name of the source site, e.g. \"掘金\". */ source: string; busy: boolean; saveState: \"saved\" | \"pending\" | \"saving\" | \"error\"; saveError: string; /** Bump to move focus into the note field. */ focusToken: number; edit: (next: { id: string; url: string; title: string; note: string; read: boolean; createdAt: string; updatedAt: string }) => void; flush: () => Promise<void>; /** Turn the note into a new draft. */ convert: () => Promise<void>; close: () => void;",
+    "ReadingList": "/** Readings after filtering, in display order. */ visible: { id: string; url: string; title: string; note: string; read: boolean; createdAt: string; updatedAt: string }[]; total: number; library: { feeds: { id: string; enabled: boolean; url: string; title: string; checkedAt: string | null; etag: string | null; lastModified: string | null; error: string | null }[]; items: { feedId: string; key: string; readingId: string | null; title: string; url: string; summary: string; publishedAt: string | null }[] }; selectedId?: string; filter: \"all\" | \"unread\" | \"notes\"; setFilter: (filter: \"all\" | \"unread\" | \"notes\") => void; query: string; setQuery: (query: string) => void; /** Selected source (feed id or \"\" for all). */ source: string; setSource: (source: string) => void; unread: number; select: (item: { id: string; url: string; title: string; note: string; read: boolean; createdAt: string; updatedAt: string }) => Promise<void>; busy: boolean; /** Toolbar buttons rendered at the top of the list. */ tools: React.ReactNode; header: React.ReactNode; /** Selected ids while choosing notes to compose; null when not composing. */ composing?: Set<string>; onCompose?: () => void; onDelete?: (item: { id: string; url: string; title: string; note: string; read: boolean; createdAt: string; updatedAt: string }) => void;",
+    "ReadingAddForm": "url: string; title: string; busy: boolean; /** Error text shown under the form; \"\" for none. */ error: string; setUrl: (url: string) => void; setTitle: (title: string) => void; add: (event: React.FormEvent) => Promise<void>; cancel: () => void;"
+  },
+  "overrides": {
+    "ConfirmDelete": {
+      "cardMode": "single",
+      "viewport": "640x360"
+    },
+    "DraftsView": {
+      "cardMode": "column"
+    },
+    "ReadingList": {
+      "cardMode": "column"
+    },
+    "Markdown": {
+      "cardMode": "column"
+    },
+    "MermaidPreview": {
+      "cardMode": "column"
+    },
+    "RecordLink": {
+      "cardMode": "column"
+    },
+    "XTextField": {
+      "cardMode": "column"
+    },
+    "NotesPanel": {
+      "cardMode": "column"
+    },
+    "ReadingAddForm": {
+      "cardMode": "column"
+    }
+  },
+  "docsDir": "../docs",
+  "readmeHeader": ".design-sync/conventions.md",
+  "runtimeFontPrefixes": [
+    "Hiragino Sans GB",
+    "PingFang SC",
+    "SF Mono"
+  ]
+}

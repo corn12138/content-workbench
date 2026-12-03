@@ -34,12 +34,13 @@ export function XConnection({
   useEffect(() => {
     active.current = true;
     let cancelled = false;
-    void api.xAccount!()
+    void api.xAccount()
       .then((value) => {
         if (cancelled) return;
         setAccount(value);
         setClientId(value.clientId);
-        setSetupOpen(!value.clientId);
+        // Settings keeps the developer setup folded until asked; the API publishing tab opens it when needed.
+        setSetupOpen(setupInitiallyOpen && !value.clientId);
         handler.current.onAccount?.(value);
       })
       .catch((error) => {
@@ -51,7 +52,7 @@ export function XConnection({
     return () => {
       cancelled = true;
       active.current = false;
-      if (connecting.current) void api.xCancel!().catch(() => {});
+      if (connecting.current) void api.xCancel().catch(() => {});
     };
   }, []);
   const connect = async () => {
@@ -62,7 +63,7 @@ export function XConnection({
     setAuthorizing(true);
     setMessage("");
     try {
-      const next = await api.xConnect!(clientId.trim());
+      const next = await api.xConnect(clientId.trim());
       if (active.current) {
         setAccount(next);
         handler.current.onAccount?.(next);
@@ -80,7 +81,7 @@ export function XConnection({
     }
   };
   const save = async () => {
-    if (locked.current || !api.xSaveClientId) return;
+    if (locked.current) return;
     locked.current = true;
     working(true);
     setMessage("");
@@ -106,7 +107,7 @@ export function XConnection({
     working(true);
     setMessage("");
     try {
-      const result = await api.xDisconnect!();
+      const result = await api.xDisconnect();
       if (active.current) {
         setAccount((current) => (current ? { ...current, connected: false, username: null } : current));
         handler.current.onAccount?.(null);
@@ -234,19 +235,17 @@ export function XConnection({
                 </li>
               </ol>
               <p>不填写 Client Secret、Token 或 Cookie。X API 按量计费，连接账号和发帖前请在控制台确认额度。</p>
-              {api.xSaveClientId && (
-                <div className="inline-actions">
-                  <button
-                    type="button"
-                    className="button small"
-                    disabled={busy || !edited}
-                    onClick={() => void save()}
-                  >
-                    保存配置
-                  </button>
-                  <span className="field-help">只保存在这台电脑，不会开始授权。</span>
-                </div>
-              )}
+              <div className="inline-actions">
+                <button
+                  type="button"
+                  className="button small"
+                  disabled={busy || !edited}
+                  onClick={() => void save()}
+                >
+                  保存配置
+                </button>
+                <span className="field-help">只保存在这台电脑，不会开始授权。</span>
+              </div>
             </div>
           </details>
           <div className="inline-actions">
@@ -263,7 +262,7 @@ export function XConnection({
               <button
                 type="button"
                 className="button quiet"
-                onClick={() => void api.xCancel!().catch((e) => setMessage(errorMessage(e)))}
+                onClick={() => void api.xCancel().catch((e) => setMessage(errorMessage(e)))}
               >
                 取消授权
               </button>

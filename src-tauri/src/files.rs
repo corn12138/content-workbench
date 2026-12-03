@@ -8,7 +8,7 @@ use std::{
     path::Path,
 };
 use tauri::{AppHandle, Manager, WebviewWindow};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_dialog::DialogExt;
 
 fn bounded_bytes(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
@@ -106,128 +106,6 @@ pub async fn import_markdown(
         let state = app.state::<AppState>();
         let result = state.lock()?.import_article(&path, &text)?;
         Ok(Some(result))
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-pub async fn export_draft(
-    window: WebviewWindow,
-    app: AppHandle,
-    id: String,
-) -> Result<bool, String> {
-    trusted(&window)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let draft = app
-            .state::<AppState>()
-            .lock()?
-            .snapshot()?
-            .drafts
-            .into_iter()
-            .find(|item| item.id == id)
-            .ok_or("找不到这篇稿件。")?;
-        let filename: String = draft
-            .title
-            .chars()
-            .take(100)
-            .map(|c| {
-                if c.is_control() || "/\\:*?\"<>|".contains(c) {
-                    '-'
-                } else {
-                    c
-                }
-            })
-            .collect();
-        let (bytes, bundled) = app.state::<AppState>().lock()?.export_article(&id)?;
-        let extension = if bundled { "zip" } else { "md" };
-        let selected = app
-            .dialog()
-            .file()
-            .set_parent(&window)
-            .set_title("导出文章")
-            .set_file_name(format!(
-                "{}.{extension}",
-                if filename.is_empty() {
-                    "未命名稿件"
-                } else {
-                    &filename
-                }
-            ))
-            .add_filter("文章", &[extension])
-            .blocking_save_file();
-        let Some(selected) = selected else {
-            return Ok(false);
-        };
-        atomic_write(&selected.into_path().map_err(|e| e.to_string())?, &bytes)?;
-        Ok(true)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-pub async fn backup(window: WebviewWindow, app: AppHandle) -> Result<bool, String> {
-    trusted(&window)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let selected = app
-            .dialog()
-            .file()
-            .set_parent(&window)
-            .set_title("备份全部资料")
-            .set_file_name("内容工作台备份.cwb")
-            .add_filter("工作台备份", &["cwb"])
-            .blocking_save_file();
-        let Some(selected) = selected else {
-            return Ok(false);
-        };
-        let bytes = app.state::<AppState>().lock()?.export_full_backup()?;
-        atomic_write(&selected.into_path().map_err(|e| e.to_string())?, &bytes)?;
-        Ok(true)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-pub async fn restore_backup(window: WebviewWindow, app: AppHandle) -> Result<bool, String> {
-    trusted(&window)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        let selected = app
-            .dialog()
-            .file()
-            .set_parent(&window)
-            .set_title("恢复资料")
-            .add_filter("工作台备份", &["cwb", "json"])
-            .blocking_pick_file();
-        let Some(selected) = selected else {
-            return Ok(false);
-        };
-        let bytes = bounded_bytes(
-            &selected.into_path().map_err(|e| e.to_string())?,
-            crate::store::archive::MAX_ARCHIVE as u64,
-        )?;
-        let confirmed = app
-            .dialog()
-            .message("当前资料会先自动备份。线上文章不会被修改。")
-            .title("用这份备份恢复本地资料？")
-            .parent(&window)
-            .kind(MessageDialogKind::Warning)
-            .buttons(MessageDialogButtons::OkCancelCustom(
-                "恢复".into(),
-                "取消".into(),
-            ))
-            .blocking_show();
-        if !confirmed {
-            return Ok(false);
-        }
-        let state = app.state::<AppState>();
-        let mut store = state.lock()?;
-        store.restore_full_backup(&bytes)?;
-        state
-            .library_epoch
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        Ok(true)
     })
     .await
     .map_err(|e| e.to_string())?

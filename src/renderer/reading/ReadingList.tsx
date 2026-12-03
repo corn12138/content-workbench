@@ -83,20 +83,22 @@ export function ReadingList({
       <div className="list-head">
         {header}
         {tools}
+        <div className="search-row">
         <label className="search-box">
           <Search size={15} aria-hidden="true" />
           <input
             type="search"
             aria-label="搜索标题、内容和笔记"
-            placeholder="搜索标题、正文和笔记"
+            placeholder="搜索文章和笔记"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
         {library.feeds.length > 0 && (
           <select
-            className="input"
+            className="input source-select"
             aria-label="筛选订阅来源"
+            title={source ? library.feeds.find((feed) => feed.id === source)?.title : "所有来源"}
             value={source}
             onChange={(e) => setSource(e.target.value)}
           >
@@ -109,6 +111,7 @@ export function ReadingList({
             ))}
           </select>
         )}
+        </div>
         <div className="segmented full" role="group" aria-label="筛选阅读资料">
           {(
             [

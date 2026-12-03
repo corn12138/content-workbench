@@ -66,13 +66,13 @@ fn stale_saves_and_restores_preserve_newer_text() {
     assert!(store
         .save_draft(edit(&first, "过期编辑", "旧内容"))
         .unwrap_err()
-        .contains("稿件已发生变化"));
+        .contains(super::drafts::DRAFT_CONFLICT));
     let mut missing = edit(&first, "无版本", "");
     missing.expected_revision = None;
     assert!(store
         .save_draft(missing)
         .unwrap_err()
-        .contains("稿件已发生变化"));
+        .contains(super::drafts::DRAFT_CONFLICT));
     assert!(store.restore_revision(&first.id, 1, 1).is_err());
     assert_eq!(store.snapshot().unwrap().drafts, [second]);
     assert_eq!(store.revisions(&first.id).unwrap().len(), 2);

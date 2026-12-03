@@ -9,11 +9,16 @@ export { isStale } from "./preparationState";
  * database, bound to the draft revision it was checked against. Saves are serialized and joined by
  * the app's navigation/close barrier, so leaving or quitting waits for them; a failed save keeps the
  * input and blocks leaving, like the draft editor.
+ *
+ * `onChange` reports what is now stored (a saved preparation, or null once cleared) so the app's
+ * own copy (the drafts list's 待发布 badge) follows without another read. It is called only after
+ * the database write succeeded, so a failed save never shows as saved.
  */
 export function usePreparation(
   draft: Draft,
   saved: Preparation[],
   registerFlush: (flush: () => Promise<void>) => void,
+  onChange: (platform: Platform, stored: Preparation | null) => void = () => {},
 ) {
   const [local, setLocal] = useState<Local>(() => initialLocal(draft, saved));
   const [error, setError] = useState("");
@@ -23,6 +28,8 @@ export function usePreparation(
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
   const draftId = draft.id;
+  const changed = useRef(onChange);
+  changed.current = onChange;
 
   const flush = useCallback((): Promise<void> => {
     if (timer.current) clearTimeout(timer.current);
@@ -30,16 +37,12 @@ export function usePreparation(
     const work = queue.current
       .catch(() => {})
       .then(async () => {
-        if (!api.savePreparation) {
-          dirty.current.clear();
-          return;
-        }
         while (dirty.current.size) {
           const [platform] = dirty.current;
           dirty.current.delete(platform);
           const value = latest.current[platform];
           try {
-            await api.savePreparation({
+            const stored = await api.savePreparation({
               draftId,
               platform,
               revision: value.revision,
@@ -47,6 +50,7 @@ export function usePreparation(
               xMode: platform === "x" ? value.xMode : null,
               pendingUrl: value.pendingUrl,
             });
+            changed.current(platform, stored);
             if (mounted.current) setError("");
           } catch (cause) {
             // Keep it dirty so the next attempt (retry, navigation, quit) saves the same input.
@@ -117,7 +121,11 @@ export function usePreparation(
       const reset = initialLocal(draft, [])[platform];
       latest.current = { ...latest.current, [platform]: { ...reset, xMode: latest.current[platform].xMode } };
       setLocal(latest.current);
-      await api.clearPreparation?.(draft.id, platform).catch(() => {});
+      // A failed clear leaves the stored entry (and its badge) in place, which is the truth.
+      await api.clearPreparation(draft.id, platform).then(
+        () => changed.current(platform, null),
+        () => {},
+      );
     },
   };
 }

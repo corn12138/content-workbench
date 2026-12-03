@@ -18,7 +18,7 @@ import "./publishing/publishing.css";
 import { api, errorMessage } from "./api";
 import { UpdateSection } from "./updates/UpdateSection";
 import type { Updates } from "./updates/useUpdates";
-import { reloadAfterRestore, runBackup, runRestore, type DataOutcome } from "./restoreFlow";
+import { NEWER_BACKUP, reloadAfterRestore, runBackup, runRestore, type DataOutcome } from "./restoreFlow";
 
 export function SettingsView({
   onRestored,
@@ -48,7 +48,7 @@ export function SettingsView({
       .catch((error) => {
         if (active) setInfoError(errorMessage(error));
       });
-    void api.lastBackup?.().then(
+    void api.lastBackup().then(
       (value) => active && setReceipt(value),
       () => {},
     );
@@ -59,55 +59,45 @@ export function SettingsView({
   const run = async (kind: "backup" | "restore") => {
     if (busy) return;
     setRevealError("");
-    if (kind === "backup" && api.createBackup) {
+    if (kind === "backup") {
       setOutcome({ kind, state: "running" });
       // The receipt is returned only after the file is written; cancel and failure keep the previous one.
       let written: BackupReceipt | null = null;
       const next = await runBackup(async () => {
-        written = await api.createBackup!();
+        written = await api.createBackup();
         return !!written;
       }, errorMessage);
       if (written) setReceipt(written);
       setOutcome(next);
       return;
     }
-    if (kind === "restore" && api.inspectBackup) {
-      // Preflight: choose and validate the file without changing anything, then confirm inline.
-      setOutcome({ kind, state: "running" });
-      setPreview(null);
-      try {
-        const value = await api.inspectBackup();
-        if (!value) return setOutcome({ kind, state: "cancelled" });
-        setPreview(value);
-        setOutcome(null);
-      } catch (error) {
-        setOutcome({ kind, state: "failed", message: errorMessage(error) });
-      }
-      return;
-    }
+    // Preflight: choose and validate the file without changing anything, then confirm inline.
     setOutcome({ kind, state: "running" });
-    // Older bridges own file selection and the restore confirmation; false means the user cancelled.
-    setOutcome(
-      kind === "backup"
-        ? await runBackup(() => api.backup(), errorMessage)
-        : await runRestore(() => api.restoreBackup(), onRestored, errorMessage),
-    );
+    setPreview(null);
+    try {
+      const value = await api.inspectBackup();
+      if (!value) return setOutcome({ kind, state: "cancelled" });
+      setPreview(value);
+      setOutcome(null);
+    } catch (error) {
+      setOutcome({ kind, state: "failed", message: errorMessage(error) });
+    }
   };
   const confirmRestore = async () => {
     if (!preview || busy) return;
     const token = preview.token;
     setPreview(null);
     setOutcome({ kind: "restore", state: "running" });
-    setOutcome(await runRestore(() => api.restoreInspected!(token), onRestored, errorMessage));
+    setOutcome(await runRestore(() => api.restoreInspected(token), onRestored, errorMessage));
   };
   const cancelRestore = () => {
     setPreview(null);
     setOutcome({ kind: "restore", state: "cancelled" });
-    void api.cancelRestore?.().catch(() => {});
+    void api.cancelRestore().catch(() => {});
   };
   const reveal = () => {
     setRevealError("");
-    void api.revealBackup?.().catch((error) => {
+    void api.revealBackup().catch((error) => {
       setRevealError(errorMessage(error));
       setReceipt((current) => (current ? { ...current, exists: false } : current));
     });
@@ -117,7 +107,20 @@ export function SettingsView({
     setOutcome({ kind: "restore", state: "refreshing" });
     setOutcome(await reloadAfterRestore(onRestored, errorMessage));
   };
-  const full = !!api.library;
+  const jump = (id: string) => {
+    const heading = document.getElementById(id);
+    heading?.scrollIntoView({ block: "start", behavior: "smooth" });
+    heading?.focus({ preventScroll: true });
+  };
+  const sections = [
+    {
+      id: "settings-data",
+      label: "保护资料",
+      hint: receipt ? `上次备份 ${new Date(receipt.savedAt).toLocaleDateString("zh-CN")}` : "备份与恢复",
+    },
+    { id: "settings-platforms", label: "连接平台", hint: "掘金 · X" },
+    { id: "settings-updates", label: "更新与维护", hint: info?.version ? `当前 ${info.version}` : "版本与回退" },
+  ];
   return (
     <section className="page settings-page" aria-labelledby="settings-title">
       <div className="page-inner settings-inner">
@@ -127,24 +130,28 @@ export function SettingsView({
             <p>资料保存在这台电脑上，日常使用无需账号或模型配置。</p>
           </div>
         </header>
+        <nav className="settings-jump" aria-label="设置分区">
+          {sections.map((section) => (
+            <button type="button" key={section.id} onClick={() => jump(section.id)}>
+              <strong>{section.label}</strong>
+              <span>{section.hint}</span>
+            </button>
+          ))}
+        </nav>
 
         <section className="settings-section" aria-labelledby="settings-data">
-          <h2 id="settings-data">
+          <h2 id="settings-data" tabIndex={-1}>
             <HardDrive size={18} aria-hidden="true" />
-            资料与备份
+            保护资料
           </h2>
           <p>
-            {full
-              ? "稿件、历史版本、图片、订阅和阅读笔记会自动保存。一个备份文件可以带走全部内容；恢复前会自动保留现有资料的完整副本。"
-              : "Electron 回退版备份文字资料、历史版本和发布记录，不含图片和订阅。"}
+            稿件、历史版本、图片、订阅和阅读笔记会自动保存。一个备份文件可以带走全部内容；恢复前会自动保留现有资料的完整副本。
           </p>
           <div className="setting-row">
             <div className="setting-label">
               <strong>备份与恢复</strong>
               <span>
-                {api.inspectBackup
-                  ? "备份时选择保存位置；恢复时先选择备份文件，核对内容后再确认。"
-                  : "备份时选择保存位置；恢复时选择备份文件并在系统对话框中确认。"}
+                备份时选择保存位置；恢复时先选择备份文件，核对内容后再确认。
               </span>
             </div>
             <div className="settings-actions">
@@ -185,11 +192,9 @@ export function SettingsView({
                 {new Date(receipt.savedAt).toLocaleString("zh-CN")}
               </span>
               {receipt.exists ? (
-                api.revealBackup && (
-                  <button type="button" className="link-button" onClick={reveal}>
-                    在访达中显示
-                  </button>
-                )
+                <button type="button" className="link-button" onClick={reveal}>
+                  在访达中显示
+                </button>
               ) : (
                 <span className="field-help">文件已被移动或删除，需要时请重新备份。</span>
               )}
@@ -230,9 +235,7 @@ export function SettingsView({
               <div className="notice-body">
                 <p>
                   {outcome.kind === "backup"
-                    ? full
-                      ? "备份已完成，包含稿件与历史、图片、订阅与笔记、发布记录、发布准备和反馈记录。"
-                      : "备份文件已保存到你选择的位置，包含全部文字资料和历史版本。"
+                    ? "备份已完成，包含稿件与历史、图片、订阅与笔记、发布记录、发布准备和反馈记录。"
                     : "资料已恢复。恢复前的资料副本已保留在资料目录中。"}
                 </p>
               </div>
@@ -252,6 +255,19 @@ export function SettingsView({
                 </span>
                 <p>{outcome.message}</p>
                 <div className="notice-actions">
+                  {outcome.kind === "restore" && outcome.message === NEWER_BACKUP && (
+                    <button
+                      type="button"
+                      className="button primary"
+                      disabled={updates.checking}
+                      onClick={() => {
+                        jump("settings-updates");
+                        void updates.check();
+                      }}
+                    >
+                      检查更新
+                    </button>
+                  )}
                   <button type="button" className="button" onClick={() => void run(outcome.kind)}>
                     {outcome.kind === "backup" ? "重新备份" : "选择其他备份文件"}
                   </button>
@@ -293,18 +309,16 @@ export function SettingsView({
                 <code className="data-path">{info?.dataPath || "正在读取…"}</code>
               )}
               <p>
-                {full
-                  ? "图片按内容哈希保存在数据库中；备份为带版本、大小和 SHA-256 清单的 .cwb 文件。"
-                  : "Electron 回退版使用独立资料目录，不能直接打开新版资料。"}
+                图片按内容哈希保存在数据库中；备份为带版本、大小和 SHA-256 清单的 .cwb 文件。
               </p>
             </div>
           </details>
         </section>
 
         <section className="settings-section" aria-labelledby="settings-platforms">
-          <h2 id="settings-platforms">
+          <h2 id="settings-platforms" tabIndex={-1}>
             <Link2 size={18} aria-hidden="true" />
-            平台连接
+            连接平台
           </h2>
           <div className="setting-row">
             <div className="setting-label">
@@ -326,11 +340,7 @@ export function SettingsView({
               不需要开发者应用也能用网页辅助发布（复制、打开 X、手动记录链接）。官方 API 发布与读取数据为实验性，真实账号尚未验收；发布前仍会让你确认内容和账号。
             </span>
           </div>
-          {api.xAccount ? (
-            <XConnection setupInitiallyOpen={false} />
-          ) : (
-            <p className="field-help">X 授权与发布请使用 Tauri 版。</p>
-          )}
+          <XConnection setupInitiallyOpen={false} />
         </section>
 
         <UpdateSection updates={updates} install={installUpdate} notify={notify} version={info?.version} />
@@ -339,7 +349,7 @@ export function SettingsView({
           <Info size={13} aria-hidden="true" />
           <span>
             关闭窗口会退出应用，退出前先保存修改。没有后台任务：
-            {full ? "订阅只在你添加或点击“更新订阅”时联网。" : "订阅功能请使用 Tauri 版。"}
+            订阅只在你添加或点击“更新订阅”时联网。
             {info?.version ? ` · 内容工作台 ${info.version} · 无 AI` : ""}
           </span>
         </p>

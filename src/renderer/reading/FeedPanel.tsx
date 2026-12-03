@@ -57,7 +57,7 @@ export function FeedPanel({ library, readings, onLibrary, onRefresh, adding, set
     active.current = true;
     let cancelled = false;
     const started = generation.current;
-    void Promise.all([api.library!(), handlers.current.onRefresh()]).then(
+    void Promise.all([api.library(), handlers.current.onRefresh()]).then(
       ([next]) => {
         if (!cancelled && generation.current === started)
           handlers.current.onLibrary(next);
@@ -84,7 +84,7 @@ export function FeedPanel({ library, readings, onLibrary, onRefresh, adding, set
     try {
       const result = await task();
       if (!active.current) return;
-      const next = await api.library!();
+      const next = await api.library();
       if (!active.current) return;
       handlers.current.onLibrary(next);
       await handlers.current.onRefresh();
@@ -101,7 +101,7 @@ export function FeedPanel({ library, readings, onLibrary, onRefresh, adding, set
     event.preventDefault();
     setAddError("");
     void run(async () => {
-      await api.addFeed!(url.trim());
+      await api.addFeed(url.trim());
       if (active.current) {
         setUrl("");
         setAdding(false);
@@ -121,7 +121,7 @@ export function FeedPanel({ library, readings, onLibrary, onRefresh, adding, set
             const feed = queue.shift();
             if (!feed) return;
             try {
-              const result = await api.refreshFeed!(feed.id);
+              const result = await api.refreshFeed(feed.id);
               if (result.error)
                 failures.push({ id: feed.id, title: feed.title, error: result.error });
             } catch (error) {
@@ -140,10 +140,10 @@ export function FeedPanel({ library, readings, onLibrary, onRefresh, adding, set
 
   // Choosing the file and checking it happen before anything is added; the user confirms the list.
   useEffect(() => {
-    if (!importing || !api.opmlPreview) return;
+    if (!importing) return;
     setImporting(false);
     void run(async () => {
-      const value = await api.opmlPreview!();
+      const value = await api.opmlPreview();
       if (!value) return "已取消，没有导入订阅。";
       if (active.current) {
         setPreview(value);
@@ -165,7 +165,7 @@ export function FeedPanel({ library, readings, onLibrary, onRefresh, adding, set
             const target = queue.shift();
             if (!target) return;
             try {
-              await api.addFeed!(target.url);
+              await api.addFeed(target.url);
               added++;
             } catch (error) {
               failures.push({ ...target, error: errorMessage(error) });
@@ -184,7 +184,7 @@ export function FeedPanel({ library, readings, onLibrary, onRefresh, adding, set
 
   const exportList = () =>
     void run(async () => {
-      const result = await api.exportOpml!();
+      const result = await api.exportOpml();
       return result ? `已导出 ${result.count} 个订阅到 ${result.filename}。` : "已取消导出。";
     });
 
@@ -320,22 +320,16 @@ export function FeedPanel({ library, readings, onLibrary, onRefresh, adding, set
               <p className="muted">
                 只在点击“更新订阅”时联网。取消订阅会停止更新并保留文章和笔记；删除会移除订阅和它收录的文章。
               </p>
-              {(api.opmlPreview || api.exportOpml) && (
-                <div className="inline-actions">
-                  {api.opmlPreview && (
-                    <button type="button" className="button quiet small" disabled={busy} onClick={() => setImporting(true)}>
-                      <Upload size={13} aria-hidden="true" />
-                      导入 OPML
-                    </button>
-                  )}
-                  {api.exportOpml && (
-                    <button type="button" className="button quiet small" disabled={busy} onClick={exportList}>
-                      <Download size={13} aria-hidden="true" />
-                      导出 OPML
-                    </button>
-                  )}
-                </div>
-              )}
+              <div className="inline-actions">
+                <button type="button" className="button quiet small" disabled={busy} onClick={() => setImporting(true)}>
+                  <Upload size={13} aria-hidden="true" />
+                  导入 OPML
+                </button>
+                <button type="button" className="button quiet small" disabled={busy} onClick={exportList}>
+                  <Download size={13} aria-hidden="true" />
+                  导出 OPML
+                </button>
+              </div>
               {[...feeds, ...stopped].map((feed) => (
                 <div className="feed-source" key={feed.id}>
                   <div>
@@ -356,7 +350,7 @@ export function FeedPanel({ library, readings, onLibrary, onRefresh, adding, set
                         disabled={busy}
                         onClick={() =>
                           void run(async () => {
-                            await api.unsubscribe!(feed.id);
+                            await api.unsubscribe(feed.id);
                             setFailed((items) => items.filter((item) => item.id !== feed.id));
                             return "已取消订阅，文章和笔记已保留。";
                           })
@@ -365,21 +359,19 @@ export function FeedPanel({ library, readings, onLibrary, onRefresh, adding, set
                         取消订阅
                       </button>
                     )}
-                    {api.deleteFeed && (
-                      <button
-                        type="button"
-                        className="button quiet small"
-                        disabled={busy}
-                        aria-label={`删除订阅：${feed.title}`}
-                        onClick={() => {
-                          setWithNotes(false);
-                          setDeleting(feed);
-                        }}
-                      >
-                        <Trash2 size={13} aria-hidden="true" />
-                        删除…
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="button quiet small"
+                      disabled={busy}
+                      aria-label={`删除订阅：${feed.title}`}
+                      onClick={() => {
+                        setWithNotes(false);
+                        setDeleting(feed);
+                      }}
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                      删除…
+                    </button>
                   </span>
                 </div>
               ))}
@@ -450,7 +442,7 @@ export function FeedPanel({ library, readings, onLibrary, onRefresh, adding, set
             onConfirm={() => {
               const target = deleting;
               void run(async () => {
-                await api.deleteFeed!(target.id, withNotes);
+                await api.deleteFeed(target.id, withNotes);
                 setFailed((items) => items.filter((item) => item.id !== target.id));
                 setDeleting(null);
                 return withNotes || !counts.noted

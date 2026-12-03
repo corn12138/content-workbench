@@ -10,6 +10,17 @@ pub const MAX_ARCHIVE: usize = 256 * 1024 * 1024;
 pub const MAX_FILES: usize = 515;
 pub const MAX_LIBRARY_BYTES: usize = 96 * 1024 * 1024;
 pub type Files = BTreeMap<String, Vec<u8>>;
+/// The backup format this build writes; it reads 2 through this version.
+pub const FORMAT_VERSION: u32 = 4;
+/// Shown for a backup written by a newer app; the renderer recognises it to offer an update check.
+pub const NEWER_BACKUP: &str = "这个备份来自更新的版本，请先升级应用。当前资料未修改。";
+
+/// Only what is needed to recognise a newer backup, whatever else its manifest contains.
+#[derive(Deserialize)]
+struct ManifestHeader {
+    format: String,
+    version: u32,
+}
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -76,7 +87,7 @@ pub fn pack(mut files: Files) -> Result<Vec<u8>, String> {
         .collect();
     let manifest = Manifest {
         format: "content-workbench".into(),
-        version: 4,
+        version: FORMAT_VERSION,
         entries,
     };
     files.insert(
@@ -93,6 +104,17 @@ pub fn unpack(bytes: &[u8]) -> Result<Files, String> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| "备份包无法读取。")?;
     if archive.len() > MAX_FILES {
         return Err("备份包文件数量过多。".into());
+    }
+    // A newer app may add files this build does not know; recognise it before checking any entry.
+    if let Ok(file) = archive.by_name("manifest.json") {
+        let mut head = Vec::new();
+        if file.take(1024 * 1024 + 1).read_to_end(&mut head).is_ok() {
+            if let Ok(header) = serde_json::from_slice::<ManifestHeader>(&head) {
+                if header.format == "content-workbench" && header.version > FORMAT_VERSION {
+                    return Err(NEWER_BACKUP.into());
+                }
+            }
+        }
     }
     let mut files = Files::new();
     let mut total = 0;
@@ -127,7 +149,7 @@ pub fn unpack(bytes: &[u8]) -> Result<Files, String> {
         serde_json::from_slice(&files.remove("manifest.json").ok_or("备份缺少校验清单。")?)
             .map_err(|_| "备份清单无效。")?;
     if manifest.format != "content-workbench"
-        || !matches!(manifest.version, 2..=4)
+        || !(2..=FORMAT_VERSION).contains(&manifest.version)
         || manifest.entries.len() != files.len()
     {
         return Err("备份版本或文件清单不匹配。".into());
@@ -151,6 +173,17 @@ pub fn read_article_zip(bytes: &[u8]) -> Result<Files, String> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| "文章包无法读取。")?;
     if archive.len() > MAX_FILES {
         return Err("文章包文件数量过多。".into());
+    }
+    // A newer app may add files this build does not know; recognise it before checking any entry.
+    if let Ok(file) = archive.by_name("manifest.json") {
+        let mut head = Vec::new();
+        if file.take(1024 * 1024 + 1).read_to_end(&mut head).is_ok() {
+            if let Ok(header) = serde_json::from_slice::<ManifestHeader>(&head) {
+                if header.format == "content-workbench" && header.version > FORMAT_VERSION {
+                    return Err(NEWER_BACKUP.into());
+                }
+            }
+        }
     }
     let mut files = Files::new();
     let mut total = 0;
@@ -193,4 +226,32 @@ pub fn read_article_zip(bytes: &[u8]) -> Result<Files, String> {
         return Err("文章包缺少 article.md。".into());
     }
     Ok(files)
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::*;
+
+    fn archive_with(version: u32) -> Vec<u8> {
+        let mut files = Files::new();
+        // A newer app may add files this build has never heard of.
+        files.insert("future.json".into(), b"{}".to_vec());
+        files.insert(
+            "manifest.json".into(),
+            format!(r#"{{"format":"content-workbench","version":{version},"entries":{{}},"newField":true}}"#).into_bytes(),
+        );
+        write_zip(&files).unwrap()
+    }
+
+    #[test]
+    fn a_backup_from_a_newer_version_asks_for_an_update() {
+        assert_eq!(unpack(&archive_with(FORMAT_VERSION + 1)).err().as_deref(), Some(NEWER_BACKUP));
+    }
+
+    #[test]
+    fn unknown_files_in_a_current_backup_are_still_rejected_as_unsafe() {
+        let error = unpack(&archive_with(FORMAT_VERSION)).unwrap_err();
+        assert_ne!(error, NEWER_BACKUP);
+        assert!(error.contains("未知或不安全"), "{error}");
+    }
 }

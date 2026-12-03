@@ -44,12 +44,15 @@ fn source_label(destination: &str) -> String {
 /// Downloads remote images into the draft and writes numbered upload copies. Images already stored in
 /// the library are reused without network access, so running it again only retries the failed items.
 /// The draft gains a revision only when at least one remote reference was replaced.
+/// With `only` (a 1-based image position) only that image is fetched; other images not yet stored
+/// keep their previous result, so “retry this one” never touches the network for the rest.
 #[tauri::command]
 pub async fn prepare_images(
     window: WebviewWindow,
     app: AppHandle,
     id: String,
     revision: i64,
+    only: Option<i64>,
 ) -> Result<PreparedImages, String> {
     trusted(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -63,14 +66,19 @@ pub async fn prepare_images(
         if images.len() > 32 { return Err("请将文章拆分为每篇不超过 32 张图片后准备。".into()); }
         let mut assets = BTreeMap::<String, Asset>::new();
         let mut failures = BTreeMap::<String, String>::new();
+        let previous = if only.is_some() { state.lock()?.prepared_image_errors(&id)? } else { BTreeMap::new() };
         let started = Instant::now();
         let mut total = 0;
-        for image in &images {
+        for (index, image) in images.iter().enumerate() {
             if assets.contains_key(&image.destination) || failures.contains_key(&image.destination) { continue; }
+            let position = index as i64 + 1;
+            let skipped = only.is_some_and(|wanted| wanted != position);
             let result = if let Some(name) = media::managed_name(&image.destination) {
                 state.lock()?.asset(name).map_err(|_| "已保存的图片缺失，请重新插入。".to_string())
             } else if url::Url::parse(&image.destination).is_err() {
                 Err("本机路径图片无法读取，请用“插入图片”重新添加。".into())
+            } else if skipped {
+                Err(previous.get(&position).cloned().unwrap_or_else(|| "这次没有重试这张图片。".into()))
             } else if started.elapsed() > Duration::from_secs(45) {
                 Err("网络耗时较长，本次未下载，请稍后重试。".into())
             } else {

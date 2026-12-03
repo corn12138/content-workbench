@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Check, FolderOpen, ImageDown, LoaderCircle, TriangleAlert } from "lucide-react";
 import type { Draft, PreparedImage } from "../../shared/contracts";
 import { api, errorMessage } from "../api";
-import { imageSummary } from "./imageResults";
+import { imageSummary, imagesSettled } from "./imageResults";
 
 export type ImageState = "idle" | "preparing" | "ready" | "attention" | "failed";
 
@@ -10,6 +10,14 @@ export type ImageState = "idle" | "preparing" | "ready" | "attention" | "failed"
  * Local image preparation for Juejin: downloads remote images into the draft and writes numbered
  * upload copies. "已准备" means a local copy exists; uploading to Juejin is still done by the user.
  * Running it again reuses stored images and only retries the failed ones.
+ *
+ * Stored results only prove the images are saved with the draft. Upload copies are written after
+ * that and can fail separately, so a resumed preparation stays unconfirmed (`state` is not "ready")
+ * until a check in this workspace succeeds. `state`, `warnings` and `skipped` live in the parent so
+ * switching platforms or remounting never erases a failure or a choice.
+ *
+ * A failed image can be retried on its own (only that one is fetched) or skipped: a skipped image
+ * is uploaded by hand on Juejin and no longer holds the step open. Copying is never blocked by images.
  */
 export function JuejinImages({
   draft,
@@ -18,6 +26,11 @@ export function JuejinImages({
   onBusy,
   onPrepared,
   onState,
+  state,
+  warnings,
+  onWarnings,
+  skipped,
+  onSkipped,
   saved,
 }: {
   draft: Draft;
@@ -26,6 +39,13 @@ export function JuejinImages({
   onBusy: (busy: boolean) => void;
   onPrepared: (draft: Draft) => void;
   onState: (state: ImageState) => void;
+  /** Outcome of a check made in this workspace; "ready" only after upload copies were written. */
+  state: ImageState;
+  warnings: string[];
+  onWarnings: (warnings: string[]) => void;
+  /** Positions of failed images the user chose to upload by hand. */
+  skipped: number[];
+  onSkipped: (positions: number[]) => void;
   saved: { images: PreparedImage[]; revision: number | null } | null;
 }) {
   const pending = useRef(false);
@@ -34,49 +54,69 @@ export function JuejinImages({
     saved && saved.images.length ? saved : null,
   );
   const [error, setError] = useState("");
-  const [warnings, setWarnings] = useState<string[]>([]);
+  const [retrying, setRetrying] = useState<number | null>(null);
   const [folderMessage, setFolderMessage] = useState("");
   const summary = imageSummary(results?.images ?? [], results?.revision ?? null, draft.revision);
+  const current = !!results && !summary.stale;
+  const settled = current && imagesSettled(results.images, skipped, warnings);
+  const confirmed = state === "ready" && settled;
+  const skippedImages = current ? results.images.filter((image) => image.status !== "ready" && skipped.includes(image.position)) : [];
+  // Saved with the draft, but this workspace has not confirmed the upload copies yet.
+  const unconfirmed = summary.allReady && !confirmed && !preparing && !warnings.length;
 
-  const prepare = async () => {
-    if (pending.current || !api.prepareImages) return;
+  /** `only`: retry just that image position; others keep their stored result. */
+  const prepare = async (only?: number) => {
+    if (pending.current) return;
     pending.current = true;
     onBusy(true);
     setPreparing(true);
+    setRetrying(only ?? null);
     onState("preparing");
     setError("");
-    setWarnings([]);
+    onWarnings([]);
     setFolderMessage("");
     try {
-      const value = await api.prepareImages(draft.id, draft.revision);
+      const value = await api.prepareImages(draft.id, draft.revision, only);
       const images = value.images ?? [];
       setResults({ images, revision: value.draft.revision });
-      setWarnings(value.warnings);
+      onWarnings(value.warnings);
       onPrepared(value.draft);
-      const next = imageSummary(images, value.draft.revision, value.draft.revision);
-      onState(next.allReady && !value.warnings.length ? "ready" : "attention");
+      // Skips only apply to images that are still failing; a revision change starts over.
+      const nextSkipped =
+        value.draft.revision === draft.revision
+          ? skipped.filter((position) => position !== only && images.some((i) => i.position === position && i.status !== "ready"))
+          : [];
+      onSkipped(nextSkipped);
+      // A false folder flag means the upload copies were not written; with nothing prepared there are none to write.
+      const copies = value.folder !== false || !images.some((image) => image.status === "ready");
+      onState(imagesSettled(images, nextSkipped, value.warnings) && copies ? "ready" : "attention");
     } catch (cause) {
       setError(errorMessage(cause));
       onState("failed");
     } finally {
       pending.current = false;
       setPreparing(false);
+      setRetrying(null);
       onBusy(false);
     }
   };
+  const skip = (position: number) => {
+    const next = [...skipped, position];
+    onSkipped(next);
+    // Finished only if this workspace already checked the copies; a resumed result still needs a check.
+    if (state !== "idle" && state !== "preparing" && results && imagesSettled(results.images, next, warnings)) onState("ready");
+  };
   const openFolder = () => {
     setFolderMessage("");
-    void api.openPreparedImages?.(draft.id).catch((cause) => setFolderMessage(errorMessage(cause)));
+    void api.openPreparedImages(draft.id).catch((cause) => setFolderMessage(errorMessage(cause)));
   };
 
-  if (!api.prepareImages)
-    return <p className="field-help">图片准备请使用 Tauri 版；复制正文不会上传图片。</p>;
   const label = preparing
     ? "正在准备图片…"
     : !results || summary.stale
       ? `准备 ${count} 张图片`
-      : summary.failed
-        ? `重试失败的 ${summary.failed} 张`
+      : summary.failed - skippedImages.length > 0
+        ? `重试失败的 ${summary.failed - skippedImages.length} 张`
         : "重新检查图片";
   return (
     <div className="image-preparation">
@@ -95,7 +135,7 @@ export function JuejinImages({
           )}
           {label}
         </button>
-        {summary.ready > 0 && !summary.stale && api.openPreparedImages && (
+        {summary.ready > 0 && !summary.stale && (
           <button type="button" className="button quiet" disabled={busy} onClick={openFolder}>
             <FolderOpen size={14} aria-hidden="true" />
             打开图片文件夹
@@ -115,16 +155,24 @@ export function JuejinImages({
       )}
       {results && (
         <div
-          className={`notice ${summary.stale ? "warning" : summary.allReady ? "success" : "warning"}`}
-          role={summary.allReady && !summary.stale ? "status" : "alert"}
+          className={`notice ${confirmed ? "success" : "warning"}`}
+          role={confirmed || unconfirmed ? "status" : "alert"}
         >
-          {summary.allReady && !summary.stale ? (
+          {confirmed ? (
             <Check size={15} aria-hidden="true" />
           ) : (
             <TriangleAlert size={15} aria-hidden="true" />
           )}
           <div className="notice-body">
-            <p>{summary.text}</p>
+            <p>
+              {unconfirmed
+                ? `${summary.ready} 张图片已随稿保存。上次准备的上传副本还没有在这里确认，请点“重新检查图片”（不会重复下载）。`
+                : summary.allReady && !confirmed
+                  ? `${summary.ready} 张图片已随稿保存，但上传副本没有全部写好，请处理下方提示后重新检查。`
+                  : confirmed && skippedImages.length
+                    ? `${summary.ready} 张图片已在本地准备好；${skippedImages.length} 张已跳过，需要你在掘金手动上传。`
+                    : summary.text}
+            </p>
             <ol className="image-results" aria-label="逐张图片结果">
               {results.images.map((image) => (
                 <li key={image.position} data-status={image.status}>
@@ -132,9 +180,48 @@ export function JuejinImages({
                   <span className="image-source" title={image.source}>
                     {image.status === "ready" ? image.filename : image.source}
                   </span>
-                  <span className={image.status === "ready" ? "image-ok" : "image-failed"}>
-                    {image.status === "ready" ? "本地已准备" : image.error || "未能准备"}
+                  <span
+                    className={
+                      image.status === "ready"
+                        ? "image-ok"
+                        : skipped.includes(image.position) && current
+                          ? "image-skipped"
+                          : "image-failed"
+                    }
+                  >
+                    {image.status === "ready"
+                      ? confirmed
+                        ? "本地已准备"
+                        : "已随稿保存"
+                      : skipped.includes(image.position) && current
+                        ? `已跳过：${image.source} 需要你在掘金手动上传。`
+                        : image.error || "未能准备"}
                   </span>
+                  {image.status !== "ready" && current && (
+                    <span className="inline-actions image-actions">
+                      <button
+                        type="button"
+                        className="button quiet small"
+                        disabled={busy}
+                        aria-busy={retrying === image.position}
+                        aria-label={`重试第 ${image.position} 张图片`}
+                        onClick={() => void prepare(image.position)}
+                      >
+                        {retrying === image.position ? "正在重试…" : "重试这张"}
+                      </button>
+                      {!skipped.includes(image.position) && (
+                        <button
+                          type="button"
+                          className="button quiet small"
+                          disabled={busy}
+                          aria-label={`跳过第 ${image.position} 张图片，稍后在掘金手动上传`}
+                          onClick={() => skip(image.position)}
+                        >
+                          跳过，稍后手动上传
+                        </button>
+                      )}
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>

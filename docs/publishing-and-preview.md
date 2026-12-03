@@ -50,7 +50,7 @@ Callback URL 必须精确填写 `http://127.0.0.1:34187/oauth/x/callback`。网�
 
 未完成真实验收：X 应用注册、平台回调、真实账号授权/令牌轮换、收费账户权限、真实发帖与撤销。用户当前没有开发者应用，不能把本地测试称为真实平台连通。掘金未找到可验证的官方公开发文授权文档，暂不接入私有 Cookie API。评论、浏览量、X 信息流、任意网页全文抓取和后台自动更新不在本轮支持范围。
 
-开发验证使用 `npm test`、`npm run test:rust`、`npm run test:parity` 和隔离资料的原生桌面冒烟；桌面报告写入忽略的 `artifacts/tauri-comparison/native-smoke.json`。后续验收顺序：创建 Native App → 在本机填 Client ID → 连接并检查账号 → 用户确认测试短帖 → 检查实际作品和本地回执 → 过期刷新与撤销。绝不在自动化测试中发送真实帖子。
+开发验证使用 `npm test`、`npm run test:rust` 和隔离资料的原生桌面冒烟；桌面报告写入忽略的 `artifacts/tauri-comparison/native-smoke.json`。后续验收顺序：创建 Native App → 在本机填 Client ID → 连接并检查账号 → 用户确认测试短帖 → 检查实际作品和本地回执 → 过期刷新与撤销。绝不在自动化测试中发送真实帖子。
 
 ## 官方资料（2026-10-29 核实）
 

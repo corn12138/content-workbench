@@ -19,3 +19,10 @@ src-tauri/gen/
 *.key
 *.p12
 *.pfx
+
+# design-sync (scratch + machine state)
+.ds-sync/
+ds-bundle/
+.design-sync/.cache/
+.design-sync/learnings/
+.design-sync/node_modules

@@ -44,3 +44,6 @@ export async function reloadAfterRestore(
     return { kind: "restore", state: "refreshFailed", message: describe(error) };
   }
 }
+
+/** Must match NEWER_BACKUP in src-tauri/src/store/archive.rs: the backup needs a newer app. */
+export const NEWER_BACKUP = "这个备份来自更新的版本，请先升级应用。当前资料未修改。";

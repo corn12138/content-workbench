@@ -209,17 +209,19 @@ export interface PublishReceipt {
   warning: string | null;
 }
 export interface WorkbenchAPI {
-  checkUpdate?(): Promise<{ version: string; notes: string } | null>;
-  installUpdate?(version: string): Promise<void>;
+  checkUpdate(): Promise<{ version: string; notes: string } | null>;
+  installUpdate(version: string): Promise<void>;
   /** Downloads and verifies a checked update in the background; installs nothing. */
-  downloadUpdate?(version: string): Promise<void>;
+  downloadUpdate(version: string): Promise<void>;
   /** Quit path: installs the downloaded update (after backup) and exits; rejects and cancels the quit on failure. */
-  finishCloseWithUpdate?(attempt: number | undefined, version: string): Promise<void>;
-  openUpdateBackups?(): Promise<void>;
-  onUpdateProgress?(handler: (progress: UpdateProgress) => void): () => void;
-  prepareImages?(
+  finishCloseWithUpdate(attempt: number | undefined, version: string): Promise<void>;
+  openUpdateBackups(): Promise<void>;
+  onUpdateProgress(handler: (progress: UpdateProgress) => void): () => void;
+  /** `only`: retry just this 1-based image position; other unsaved images keep their previous result. */
+  prepareImages(
     id: string,
     revision: number,
+    only?: number,
   ): Promise<{
     draft: Draft;
     count: number;
@@ -227,37 +229,37 @@ export interface WorkbenchAPI {
     images?: PreparedImage[];
     folder?: boolean;
   }>;
-  openPreparedImages?(draftId: string): Promise<void>;
-  workflow?(): Promise<Workflow>;
-  savePreparation?(input: PreparationInput): Promise<Preparation>;
-  clearPreparation?(draftId: string, platform: Platform): Promise<void>;
-  updatePublication?(id: string, url: string): Promise<Publication>;
-  removePublication?(id: string): Promise<void>;
+  openPreparedImages(draftId: string): Promise<void>;
+  workflow(): Promise<Workflow>;
+  savePreparation(input: PreparationInput): Promise<Preparation>;
+  clearPreparation(draftId: string, platform: Platform): Promise<void>;
+  updatePublication(id: string, url: string): Promise<Publication>;
+  removePublication(id: string): Promise<void>;
   /** Hides the draft; the undo toast calls restoreRemovedDraft (possible until the app restarts). */
-  removeDraft?(id: string): Promise<void>;
-  restoreRemovedDraft?(id: string): Promise<Draft>;
+  removeDraft(id: string): Promise<void>;
+  restoreRemovedDraft(id: string): Promise<Draft>;
   /** Deletes a subscription and its articles; articles with notes are kept unless withNotes. */
-  deleteFeed?(id: string, withNotes: boolean): Promise<void>;
-  saveFeedback?(input: FeedbackInput): Promise<Feedback>;
-  deleteFeedback?(id: string): Promise<void>;
-  composeNotes?(ids: string[]): Promise<{ draft: Draft; duplicate: boolean }>;
+  deleteFeed(id: string, withNotes: boolean): Promise<void>;
+  saveFeedback(input: FeedbackInput): Promise<Feedback>;
+  deleteFeedback(id: string): Promise<void>;
+  composeNotes(ids: string[]): Promise<{ draft: Draft; duplicate: boolean }>;
   /** Saves the editor's current, possibly unsaved content; never changes the stored draft. */
-  exportCurrent?(input: { title: string; body: string; project: string }): Promise<ExportReceipt | null>;
-  opmlPreview?(): Promise<{ filename: string; entries: OpmlEntry[] } | null>;
-  exportOpml?(): Promise<{ filename: string; count: number } | null>;
-  createBackup?(): Promise<BackupReceipt | null>;
-  lastBackup?(): Promise<BackupReceipt | null>;
-  revealBackup?(): Promise<void>;
-  inspectBackup?(): Promise<BackupPreview | null>;
-  cancelRestore?(): Promise<void>;
-  restoreInspected?(token: string): Promise<boolean>;
-  xSaveClientId?(clientId: string): Promise<XAccount>;
-  xMetrics?(publicationId: string): Promise<Feedback>;
-  xAccount?(): Promise<XAccount>;
-  xConnect?(clientId: string): Promise<XAccount>;
-  xCancel?(): Promise<void>;
-  xDisconnect?(): Promise<string>;
-  xPublish?(input: {
+  exportCurrent(input: { title: string; body: string; project: string }): Promise<ExportReceipt | null>;
+  opmlPreview(): Promise<{ filename: string; entries: OpmlEntry[] } | null>;
+  exportOpml(): Promise<{ filename: string; count: number } | null>;
+  createBackup(): Promise<BackupReceipt | null>;
+  lastBackup(): Promise<BackupReceipt | null>;
+  revealBackup(): Promise<void>;
+  inspectBackup(): Promise<BackupPreview | null>;
+  cancelRestore(): Promise<void>;
+  restoreInspected(token: string): Promise<boolean>;
+  xSaveClientId(clientId: string): Promise<XAccount>;
+  xMetrics(publicationId: string): Promise<Feedback>;
+  xAccount(): Promise<XAccount>;
+  xConnect(clientId: string): Promise<XAccount>;
+  xCancel(): Promise<void>;
+  xDisconnect(): Promise<string>;
+  xPublish(input: {
     draftId: string;
     revision: number;
     text: string;
@@ -265,13 +267,13 @@ export interface WorkbenchAPI {
     expectedUsername: string;
   }): Promise<PublishReceipt>;
 
-  insertImage?(): Promise<string | null>;
-  remoteImagePreview?(url: string): Promise<string>;
-  assetData?(name: string): Promise<string>;
-  library?(): Promise<Library>;
-  addFeed?(url: string): Promise<Feed>;
-  refreshFeed?(id: string): Promise<Feed>;
-  unsubscribe?(id: string): Promise<void>;
+  insertImage(): Promise<string | null>;
+  remoteImagePreview(url: string): Promise<string>;
+  assetData(name: string): Promise<string>;
+  library(): Promise<Library>;
+  addFeed(url: string): Promise<Feed>;
+  refreshFeed(id: string): Promise<Feed>;
+  unsubscribe(id: string): Promise<void>;
   snapshot(): Promise<Snapshot>;
   saveDraft(input: DraftInput): Promise<Draft>;
   importMarkdown(): Promise<{
@@ -295,13 +297,10 @@ export interface WorkbenchAPI {
   deleteReading(id: string): Promise<void>;
   readingToDraft(id: string): Promise<Draft>;
   copyText(text: string): Promise<void>;
-  exportDraft(id: string): Promise<boolean>;
   openExternal(url: string): Promise<void>;
-  backup(): Promise<boolean>;
-  restoreBackup(): Promise<boolean>;
   info(): Promise<AppInfo>;
   onBeforeClose(handler: (attempt?: number) => void): () => void;
-  onCloseCancelled?(handler: () => void): () => void;
+  onCloseCancelled(handler: () => void): () => void;
   finishClose(attempt?: number): Promise<void>;
 }
 declare global {
