@@ -201,20 +201,6 @@ impl WorkbenchStore {
             remote,
         })
     }
-
-    pub fn export_article(&self, id: &str) -> Result<(Vec<u8>, bool), String> {
-        let draft = self.get_draft(id)?;
-        let assets = self.draft_assets(id)?;
-        if assets.is_empty() {
-            return Ok((draft.body.into_bytes(), false));
-        }
-        let mut files = Files::new();
-        files.insert("article.md".into(), draft.body.into_bytes());
-        for asset in assets {
-            files.insert(format!("assets/{}", asset.name), asset.bytes);
-        }
-        Ok((archive::write_zip(&files)?, true))
-    }
 }
 
 fn validate_files(files: &Files, kind: &str) -> Result<ValidatedBackup, String> {

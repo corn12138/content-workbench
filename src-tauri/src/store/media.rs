@@ -225,15 +225,4 @@ impl WorkbenchStore {
             Ok(imported)
         })
     }
-
-    pub fn draft_assets(&self, id: &str) -> Result<Vec<Asset>, String> {
-        let draft = self.get_draft(id)?;
-        let mut assets = BTreeMap::new();
-        for image in images(&draft.body) {
-            if let Some(name) = managed_name(&image.destination) {
-                assets.insert(name.to_owned(), self.asset(name)?);
-            }
-        }
-        Ok(assets.into_values().collect())
-    }
 }

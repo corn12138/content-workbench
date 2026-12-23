@@ -52,7 +52,7 @@ mod tests {
             .body
             .contains(&format!("![cover](assets/{} \"Caption\")", asset.name)));
         assert!(prepared.body.contains("![code](https://example.com/x.png)"));
-        assert_eq!(store.draft_assets(&original.id).unwrap().len(), 1);
+        assert_eq!(store.all_assets().unwrap().len(), 1);
         assert_eq!(store.revisions(&original.id).unwrap().len(), 2);
         assert!(store.save_prepared_images(&original, &assets).is_err());
         let backup = store.export_full_backup().unwrap();

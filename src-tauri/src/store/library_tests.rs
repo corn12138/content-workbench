@@ -3,7 +3,7 @@ use super::{
     assets::Asset,
     media,
     tests::{draft, edit, fixture, reading},
-    WorkbenchStore,
+    ExportInput, WorkbenchStore,
 };
 use std::{fs, io::Cursor};
 
@@ -30,9 +30,15 @@ fn imported_images_survive_original_deletion_history_and_complete_restore() {
     let name = Asset::from_bytes(png()).unwrap().name;
     assert!(imported.draft.body.contains(&format!("assets/{name}")));
     drop(source);
-    let (article, bundled) = store.export_article(&imported.draft.id).unwrap();
-    assert!(bundled);
-    let mut zipped = zip::ZipArchive::new(Cursor::new(article)).unwrap();
+    let article = store
+        .export_current(&ExportInput {
+            title: imported.draft.title.clone(),
+            body: imported.draft.body.clone(),
+            project: imported.draft.project.clone(),
+        })
+        .unwrap();
+    assert!(article.bundled);
+    let mut zipped = zip::ZipArchive::new(Cursor::new(article.bytes)).unwrap();
     assert_eq!(
         zipped.by_name(&format!("assets/{name}")).unwrap().size(),
         png().len() as u64
@@ -298,5 +304,5 @@ fn markdown_import_keeps_image_titles_in_tables_and_footnotes() {
     assert_eq!(images.len(), 2);
     assert_eq!(images[0].title, "Caption");
     assert!(result.draft.body.contains("![literal](image.png)"));
-    assert_eq!(store.draft_assets(&result.draft.id).unwrap().len(), 1);
+    assert_eq!(store.all_assets().unwrap().len(), 1);
 }
