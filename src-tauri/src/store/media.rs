@@ -21,6 +21,25 @@ pub struct ImageReference {
     pub title: String,
 }
 
+impl ImageReference {
+    pub(super) fn stored_markdown(&self, asset: &Asset) -> String {
+        let alt = self
+            .alt
+            .replace('\\', "\\\\")
+            .replace('[', "\\[")
+            .replace(']', "\\]");
+        let title = if self.title.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " \"{}\"",
+                self.title.replace('\\', "\\\\").replace('"', "\\\"")
+            )
+        };
+        format!("![{alt}](assets/{}{title})", asset.name)
+    }
+}
+
 pub fn images(markdown: &str) -> Vec<ImageReference> {
     let mut result = Vec::new();
     let mut current: Option<ImageReference> = None;
@@ -127,23 +146,8 @@ impl WorkbenchStore {
             });
             match asset {
                 Ok(asset) => {
-                    let alt = image
-                        .alt
-                        .replace('\\', "\\\\")
-                        .replace('[', "\\[")
-                        .replace(']', "\\]");
-                    let title = if image.title.is_empty() {
-                        String::new()
-                    } else {
-                        format!(
-                            " \"{}\"",
-                            image.title.replace('\\', "\\\\").replace('"', "\\\"")
-                        )
-                    };
-                    replacements.push((
-                        image.range,
-                        format!("![{alt}](assets/{}{title})", asset.name),
-                    ));
+                    let markdown = image.stored_markdown(&asset);
+                    replacements.push((image.range, markdown));
                     assets.insert(asset.name.clone(), asset);
                 }
                 Err(error) => {

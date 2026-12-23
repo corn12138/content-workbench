@@ -12,23 +12,8 @@ pub fn replace_images(body: &str, assets: &BTreeMap<String, Asset>) -> String {
         let Some(asset) = assets.get(&image.destination) else {
             continue;
         };
-        let alt = image
-            .alt
-            .replace('\\', "\\\\")
-            .replace('[', "\\[")
-            .replace(']', "\\]");
-        let title = if image.title.is_empty() {
-            String::new()
-        } else {
-            format!(
-                " \"{}\"",
-                image.title.replace('\\', "\\\\").replace('"', "\\\"")
-            )
-        };
-        result.replace_range(
-            image.range,
-            &format!("![{alt}](assets/{}{title})", asset.name),
-        );
+        let markdown = image.stored_markdown(asset);
+        result.replace_range(image.range, &markdown);
     }
     result
 }
