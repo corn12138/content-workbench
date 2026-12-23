@@ -194,7 +194,7 @@ export function JuejinImages({
                         ? "本地已准备"
                         : "已随稿保存"
                       : skipped.includes(image.position) && current
-                        ? `已跳过：${image.source} 需要你在掘金手动上传。`
+                        ? "已跳过，需要你在掘金手动上传。"
                         : image.error || "未能准备"}
                   </span>
                   {image.status !== "ready" && current && (
