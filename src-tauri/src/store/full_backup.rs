@@ -106,6 +106,8 @@ impl WorkbenchStore {
         validate_files(&files, kind)
     }
 
+    /// One-step restore for tests and the debug smoke run; the app inspects first and restores after confirmation.
+    #[cfg(any(test, debug_assertions))]
     pub fn restore_full_backup(&mut self, bytes: &[u8]) -> Result<(), String> {
         let validated = Self::inspect_backup(bytes)?;
         self.restore_validated(validated)
