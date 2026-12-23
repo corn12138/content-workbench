@@ -11,7 +11,7 @@ use super::{
     WorkbenchStore,
 };
 use rusqlite::{params, Connection};
-use std::{fs, path::Path};
+use std::path::Path;
 
 /// Drafts the user can see and edit.
 pub(super) const LIVE_DRAFT: &str = "id NOT IN (SELECT draft_id FROM removed_drafts)";
@@ -32,22 +32,7 @@ pub(super) fn upgrade(
         return Ok(());
     }
     if original == 5 {
-        let recovery = directory.join(format!(
-            "before-delete-upgrade-{}.sqlite",
-            uuid::Uuid::new_v4()
-        ));
-        connection
-            .backup(rusqlite::MAIN_DB, &recovery, None)
-            .map_err(|e| e.to_string())?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&recovery, fs::Permissions::from_mode(0o600))
-                .map_err(|e| e.to_string())?;
-        }
-        fs::File::open(recovery)
-            .and_then(|f| f.sync_all())
-            .map_err(|e| e.to_string())?;
+        super::keep_standalone_copy(connection, directory, "before-delete-upgrade")?;
     }
     connection
         .execute_batch(
