@@ -8,4 +8,4 @@ See third-party/inventory.json for exact versions and source URLs, and third-par
 
 The application's document icon is generated from assets/icon.svg. Lucide icons retain their upstream ISC license.
 
-Packages recorded: 612. Regenerate with npm ci followed by npm run licenses on macOS arm64.
+Packages recorded: 611. Regenerate with npm ci followed by npm run licenses on macOS arm64.
