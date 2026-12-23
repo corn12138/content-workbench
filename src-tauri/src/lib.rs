@@ -1,18 +1,18 @@
 mod commands;
 mod feed_commands;
-pub mod feed_fetch;
-pub mod feed_parse;
+mod feed_fetch;
+mod feed_parse;
 mod files;
 mod image_preview;
 mod lifecycle;
 mod local_settings;
-pub mod opml;
+mod opml;
 mod prepared_images;
 mod publishing;
 #[cfg(debug_assertions)]
 mod smoke;
 mod state;
-pub mod store;
+mod store;
 mod update_backup;
 #[cfg(test)]
 mod updater_tests;

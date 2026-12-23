@@ -10,11 +10,6 @@ default-run = "content-workbench-tauri"
 probes = []
 
 [[bin]]
-name = "store-probe"
-path = "src/bin/store-probe.rs"
-required-features = ["probes"]
-
-[[bin]]
 name = "keychain-probe"
 path = "src/bin/keychain-probe.rs"
 required-features = ["probes"]

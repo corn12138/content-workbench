@@ -37,13 +37,13 @@ fn backup_roundtrip_preserves_history_publications_and_recovery() {
     store
         .save_draft(draft("恢复前新增", "需要被恢复前副本保护"))
         .unwrap();
-    store.restore_backup(&backup).unwrap();
+    store.restore_full_backup(backup.as_bytes()).unwrap();
     assert_eq!(store.snapshot().unwrap(), snapshot);
     assert_eq!(store.revisions(&first.id).unwrap().len(), 2);
     let files = recovery_files(directory.path());
     assert_eq!(files.len(), 1);
-    let saved: Value = serde_json::from_str(&fs::read_to_string(&files[0]).unwrap()).unwrap();
-    assert_eq!(saved["drafts"].as_array().unwrap().len(), 2);
+    let saved = WorkbenchStore::inspect_backup(&fs::read(&files[0]).unwrap()).unwrap();
+    assert_eq!(saved.summary.drafts, 2);
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -92,14 +92,14 @@ fn invalid_backups_do_not_mutate_or_write_recovery_copies() {
         let mut value = baseline.clone();
         change(&mut value);
         assert!(
-            store.restore_backup(&value.to_string()).is_err(),
+            store.restore_full_backup(value.to_string().as_bytes()).is_err(),
             "accepted {value}"
         );
         assert_eq!(store.snapshot().unwrap(), before);
     }
-    assert!(store.restore_backup("not json").is_err());
+    assert!(store.restore_full_backup(b"not json").is_err());
     assert!(store
-        .restore_backup(&" ".repeat(25 * 1024 * 1024 + 1))
+        .restore_full_backup(" ".repeat(25 * 1024 * 1024 + 1).as_bytes())
         .is_err());
     assert!(recovery_files(directory.path()).is_empty());
 }
@@ -113,7 +113,7 @@ fn legacy_lone_surrogate_backup_is_rejected_before_mutation() {
         .export_backup()
         .unwrap()
         .replace("原有资料", "\\ud83d");
-    assert!(store.restore_backup(&backup).is_err());
+    assert!(store.restore_full_backup(backup.as_bytes()).is_err());
     assert_eq!(store.snapshot().unwrap(), before);
     assert!(recovery_files(directory.path()).is_empty());
 }
@@ -133,7 +133,7 @@ fn failed_restore_rolls_back_all_tables_and_keeps_recovery() {
     // A database-side fault after deletion exercises transaction rollback, not just JSON rejection.
     store.connection.execute_batch("CREATE TRIGGER fail_restore BEFORE INSERT ON drafts BEGIN SELECT RAISE(ABORT, 'simulated disk failure'); END;").unwrap();
     assert!(store
-        .restore_backup(&backup)
+        .restore_full_backup(backup.as_bytes())
         .unwrap_err()
         .contains("simulated disk failure"));
     assert_eq!(store.snapshot().unwrap(), before);
@@ -151,7 +151,7 @@ fn legacy_camel_case_fixture_roundtrips_without_schema_conversion() {
       "publications":[{"id":"00000000-0000-4000-8000-000000000002","draftId":"00000000-0000-4000-8000-000000000001","draftRevision":1,"title":"中文 😀","platform":"x","url":"https://x.com/author/status/123?track=yes","confirmedAt":"2026-10-28T12:00:00.000Z","confirmation":"manual"}],
       "readings":[{"id":"00000000-0000-4000-8000-000000000003","url":"https://EXAMPLE.com:443/docs?q=a#section","title":"阅读","note":"笔记","read":true,"createdAt":"2026-10-28T12:00:00.000Z","updatedAt":"2026-10-28T12:00:00.000Z"}]
     }"#;
-    store.restore_backup(fixture).unwrap();
+    store.restore_full_backup(fixture.as_bytes()).unwrap();
     let value: Value = serde_json::from_str(&store.export_backup().unwrap()).unwrap();
     assert_eq!(value["version"], 1);
     assert_eq!(value["drafts"][0]["title"], "中文 😀");
