@@ -4239,29 +4239,29 @@
   {
     "ecosystem": "npm",
     "name": "dompurify",
-    "version": "3.4.17",
+    "version": "3.5.1",
     "license": "(MPL-2.0 OR Apache-2.0)",
-    "source": "https://registry.npmjs.org/dompurify/-/dompurify-3.4.17.tgz",
+    "source": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.1.tgz",
     "development": false,
-    "licenseDirectory": "licenses/npm-dompurify-3.4.17"
+    "licenseDirectory": "licenses/npm-dompurify-3.5.1"
   },
   {
     "ecosystem": "npm",
     "name": "entities",
-    "version": "6.0.1",
+    "version": "9.0.0",
     "license": "BSD-2-Clause",
-    "source": "https://registry.npmjs.org/entities/-/entities-6.0.1.tgz",
+    "source": "https://registry.npmjs.org/entities/-/entities-9.0.0.tgz",
     "development": false,
-    "licenseDirectory": "licenses/npm-entities-6.0.1"
+    "licenseDirectory": "licenses/npm-entities-9.0.0"
   },
   {
     "ecosystem": "npm",
     "name": "es-toolkit",
-    "version": "1.53.0",
+    "version": "1.54.0",
     "license": "MIT",
-    "source": "https://registry.npmjs.org/es-toolkit/-/es-toolkit-1.53.0.tgz",
+    "source": "https://registry.npmjs.org/es-toolkit/-/es-toolkit-1.54.0.tgz",
     "development": false,
-    "licenseDirectory": "licenses/npm-es-toolkit-1.53.0"
+    "licenseDirectory": "licenses/npm-es-toolkit-1.54.0"
   },
   {
     "ecosystem": "npm",
@@ -4329,11 +4329,11 @@
   {
     "ecosystem": "npm",
     "name": "hast-util-from-html",
-    "version": "2.0.3",
+    "version": "2.1.0",
     "license": "MIT",
-    "source": "https://registry.npmjs.org/hast-util-from-html/-/hast-util-from-html-2.0.3.tgz",
+    "source": "https://registry.npmjs.org/hast-util-from-html/-/hast-util-from-html-2.1.0.tgz",
     "development": false,
-    "licenseDirectory": "licenses/npm-hast-util-from-html-2.0.3"
+    "licenseDirectory": "licenses/npm-hast-util-from-html-2.1.0"
   },
   {
     "ecosystem": "npm",
@@ -4365,11 +4365,11 @@
   {
     "ecosystem": "npm",
     "name": "hast-util-raw",
-    "version": "9.1.0",
+    "version": "9.2.2",
     "license": "MIT",
-    "source": "https://registry.npmjs.org/hast-util-raw/-/hast-util-raw-9.1.0.tgz",
+    "source": "https://registry.npmjs.org/hast-util-raw/-/hast-util-raw-9.2.2.tgz",
     "development": false,
-    "licenseDirectory": "licenses/npm-hast-util-raw-9.1.0"
+    "licenseDirectory": "licenses/npm-hast-util-raw-9.2.2"
   },
   {
     "ecosystem": "npm",
@@ -5084,11 +5084,11 @@
   {
     "ecosystem": "npm",
     "name": "parse5",
-    "version": "7.3.0",
+    "version": "8.1.1",
     "license": "MIT",
-    "source": "https://registry.npmjs.org/parse5/-/parse5-7.3.0.tgz",
+    "source": "https://registry.npmjs.org/parse5/-/parse5-8.1.1.tgz",
     "development": false,
-    "licenseDirectory": "licenses/npm-parse5-7.3.0"
+    "licenseDirectory": "licenses/npm-parse5-8.1.1"
   },
   {
     "ecosystem": "npm",

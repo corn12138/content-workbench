@@ -345,7 +345,9 @@ test("Juejin images: retry one image by position; skipping the last failure comp
   assert.deepEqual(calls.prepareImages!.at(-1), ["a", 3, 2], "only the second image is retried");
 
   await click(button("跳过，稍后手动上传"));
-  assert.match(text(), /已跳过：img\.example\.com\/diagram\.png 需要你在掘金手动上传/);
+  const skippedRow = document.querySelector('.image-results li[data-status="failed"]')?.textContent ?? "";
+  assert.match(skippedRow, /img\.example\.com\/diagram\.png/, "the skipped row still says which image");
+  assert.match(skippedRow, /已跳过，需要你在掘金手动上传/);
   assert.match(text(), /1 张已跳过，需要你在掘金手动上传/);
   assert.doesNotMatch(nextStepText(), /准备 \d 张图片/, "the step is complete once every failure is handled");
   assert.equal(calls.prepareImages!.length, 2, "skipping does not run another preparation");

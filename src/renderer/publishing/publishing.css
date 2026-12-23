@@ -312,15 +312,20 @@ ul.disclosure-body {
 }
 .image-failed {
   color: var(--cw-danger-text);
-  text-align: right;
 }
 .image-skipped {
   color: var(--cw-warning-text);
-  text-align: right;
+}
+/* A long reason in the auto column would squeeze the source to zero width, hiding which image failed. */
+.image-results li[data-status="failed"] > :not(.num) {
+  grid-column: 2 / -1;
+}
+.image-results li[data-status="failed"] .image-source {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* Per-image retry / skip sit on their own row under the failed image, aligned with its source. */
 .image-results .image-actions {
-  grid-column: 2 / -1;
   justify-content: flex-end;
   gap: var(--cw-space-1);
 }
