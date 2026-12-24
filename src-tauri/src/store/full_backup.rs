@@ -106,6 +106,8 @@ impl WorkbenchStore {
         validate_files(&files, kind)
     }
 
+    /// One-step restore for tests and the debug smoke run; the app inspects first and restores after confirmation.
+    #[cfg(any(test, debug_assertions))]
     pub fn restore_full_backup(&mut self, bytes: &[u8]) -> Result<(), String> {
         let validated = Self::inspect_backup(bytes)?;
         self.restore_validated(validated)
@@ -200,20 +202,6 @@ impl WorkbenchStore {
             missing,
             remote,
         })
-    }
-
-    pub fn export_article(&self, id: &str) -> Result<(Vec<u8>, bool), String> {
-        let draft = self.get_draft(id)?;
-        let assets = self.draft_assets(id)?;
-        if assets.is_empty() {
-            return Ok((draft.body.into_bytes(), false));
-        }
-        let mut files = Files::new();
-        files.insert("article.md".into(), draft.body.into_bytes());
-        for asset in assets {
-            files.insert(format!("assets/{}", asset.name), asset.bytes);
-        }
-        Ok((archive::write_zip(&files)?, true))
     }
 }
 

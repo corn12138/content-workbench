@@ -1,12 +1,9 @@
 use super::{
-    backup_validation::validate_backup,
     drafts::hash_body,
     models::{Backup, Revision, StoredRevision},
     validation, WorkbenchStore,
 };
 use rusqlite::params;
-use std::{fs::OpenOptions, io::Write};
-use uuid::Uuid;
 
 impl WorkbenchStore {
     pub fn export_backup(&self) -> Result<String, String> {
@@ -47,31 +44,6 @@ impl WorkbenchStore {
             );
         }
         Ok(json)
-    }
-
-    pub fn restore_backup(&mut self, json: &str) -> Result<(), String> {
-        let backup = validate_backup(json)?;
-        // The recovery copy must be complete and durable before the transaction can replace user data.
-        let recovery = self.export_backup()?;
-        let filename = format!(
-            "before-restore-{}-{}.json",
-            validation::now().replace([':', '.'], "-"),
-            Uuid::new_v4()
-        );
-        let mut options = OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        let mut file = options
-            .open(self.directory.join(filename))
-            .map_err(|e| e.to_string())?;
-        file.write_all(recovery.as_bytes())
-            .and_then(|_| file.sync_all())
-            .map_err(|e| e.to_string())?;
-        self.transaction(|store| store.replace_contents(backup))
     }
 
     pub(super) fn replace_contents(&mut self, backup: Backup) -> Result<(), String> {

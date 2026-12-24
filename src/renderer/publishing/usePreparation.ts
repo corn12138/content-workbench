@@ -129,5 +129,3 @@ export function usePreparation(
     },
   };
 }
-
-export type PreparationState = ReturnType<typeof usePreparation>;

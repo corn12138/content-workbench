@@ -147,9 +147,6 @@
 .platform-tile span.ok {
   color: var(--cw-success-text);
 }
-.platform-tile span.attention {
-  color: var(--cw-warning-text);
-}
 .account-card {
   display: flex;
   align-items: center;

@@ -12,23 +12,8 @@ pub fn replace_images(body: &str, assets: &BTreeMap<String, Asset>) -> String {
         let Some(asset) = assets.get(&image.destination) else {
             continue;
         };
-        let alt = image
-            .alt
-            .replace('\\', "\\\\")
-            .replace('[', "\\[")
-            .replace(']', "\\]");
-        let title = if image.title.is_empty() {
-            String::new()
-        } else {
-            format!(
-                " \"{}\"",
-                image.title.replace('\\', "\\\\").replace('"', "\\\"")
-            )
-        };
-        result.replace_range(
-            image.range,
-            &format!("![{alt}](assets/{}{title})", asset.name),
-        );
+        let markdown = image.stored_markdown(asset);
+        result.replace_range(image.range, &markdown);
     }
     result
 }
@@ -52,7 +37,7 @@ mod tests {
             .body
             .contains(&format!("![cover](assets/{} \"Caption\")", asset.name)));
         assert!(prepared.body.contains("![code](https://example.com/x.png)"));
-        assert_eq!(store.draft_assets(&original.id).unwrap().len(), 1);
+        assert_eq!(store.all_assets().unwrap().len(), 1);
         assert_eq!(store.revisions(&original.id).unwrap().len(), 2);
         assert!(store.save_prepared_images(&original, &assets).is_err());
         let backup = store.export_full_backup().unwrap();

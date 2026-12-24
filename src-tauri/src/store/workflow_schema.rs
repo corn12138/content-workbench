@@ -1,5 +1,5 @@
 use rusqlite::Connection;
-use std::{fs, path::Path};
+use std::path::Path;
 
 /// Schema 5 adds publishing preparation, note-composition sources and manual/API feedback snapshots.
 /// The new tables live in the same database so a single transaction covers drafts and their workflow state.
@@ -17,22 +17,7 @@ pub(super) fn upgrade(
     if original == 4 {
         // Schema-4 binaries would ignore the new tables and could restore backups that silently drop them;
         // keep a standalone copy for rollback before the version number changes.
-        let recovery = directory.join(format!(
-            "before-workflow-upgrade-{}.sqlite",
-            uuid::Uuid::new_v4()
-        ));
-        connection
-            .backup(rusqlite::MAIN_DB, &recovery, None)
-            .map_err(|e| e.to_string())?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&recovery, fs::Permissions::from_mode(0o600))
-                .map_err(|e| e.to_string())?;
-        }
-        fs::File::open(recovery)
-            .and_then(|f| f.sync_all())
-            .map_err(|e| e.to_string())?;
+        super::keep_standalone_copy(connection, directory, "before-workflow-upgrade")?;
     }
     connection
         .execute_batch(

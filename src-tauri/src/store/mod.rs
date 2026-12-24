@@ -35,11 +35,35 @@ pub use validation::{assert_id, now};
 use models::{Draft, Publication, Reading, Snapshot};
 use rusqlite::{Connection, OptionalExtension, Params};
 use serde::de::DeserializeOwned;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 pub struct WorkbenchStore {
     connection: Connection,
     directory: PathBuf,
+}
+
+/// Older binaries refuse the upgraded database, so rollback needs a private, durable copy made before it changes.
+fn keep_standalone_copy(
+    connection: &Connection,
+    directory: &Path,
+    prefix: &str,
+) -> Result<(), String> {
+    let recovery = directory.join(format!("{prefix}-{}.sqlite", uuid::Uuid::new_v4()));
+    connection
+        .backup(rusqlite::MAIN_DB, &recovery, None)
+        .map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&recovery, fs::Permissions::from_mode(0o600))
+            .map_err(|e| e.to_string())?;
+    }
+    fs::File::open(recovery)
+        .and_then(|f| f.sync_all())
+        .map_err(|e| e.to_string())
 }
 
 impl WorkbenchStore {
